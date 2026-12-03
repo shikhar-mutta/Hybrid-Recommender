@@ -51,6 +51,45 @@ def test_evaluate_perfect_scores():
     m = H.evaluate(S, ctx)
     assert m["ndcg"] > 0.99
 
+def test_per_user_scores_match_evaluate():
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "build"))
+    import activity_groups as AG
+    S = H.item_cf_scores(ctx)
+    p, r = AG.per_user(S, ctx)
+    m = H.evaluate(S, ctx)
+    assert np.isfinite(p).sum() == m["n_users"]
+    assert abs(np.nanmean(p) - m["p"]) < 1e-12 and abs(np.nanmean(r) - m["r"]) < 1e-12
+
+def test_activity_verdict_and_interval():
+    import activity_groups as AG
+    assert AG.verdict([[0.01, 0.02], [0.1, 0.2]]) == "win"
+    assert AG.verdict([[-0.01, 0.02], [0.1, 0.2]]) == "no clear difference"
+    assert AG.verdict([[-0.03, -0.01], [0.1, 0.2]]) == "loss"
+    x = np.random.default_rng(1).normal(0.5, 1.0, 400)
+    lo, hi = AG.interval(AG.boot_means(x, np.random.default_rng(2)))
+    half = 1.96 * x.std() / 20                               # normal-theory half width
+    assert lo < x.mean() < hi and abs((hi - lo) / 2 - half) < 0.1 * half
+
+def test_item_bins_partition_hits():
+    import extra_checks as XC
+    S = H.item_cf_scores(ctx)
+    b = XC.bin_recall(S, ctx)
+    top = H.top_k(S, ctx, 10, None, np.random.default_rng(0))
+    assert sum(v[1] for v in b.values()) == ctx.rel.sum()                       # every hidden liked film is in one band
+    assert sum(v[2] for v in b.values()) == ctx.rel[np.arange(nU)[:, None], top].sum()
+
+def test_paired_interval():
+    import extra_checks as XC
+    a = np.random.default_rng(3).random(300); a[:5] = np.nan
+    d = XC.paired(a + 0.1, a, np.random.default_rng(4))
+    assert abs(d["mean"] - 0.1) < 1e-12 and np.allclose(d["ci"], 0.1)
+
+def test_removing_tags_changes_only_their_films():
+    T2 = T[T.movieId != T.movieId.iloc[0]]
+    base, new = H.film_text(M, T), H.film_text(M, T2)
+    changed = [i for i, (x, y) in enumerate(zip(base, new)) if x != y]
+    assert changed == list(M.index[M.movieId == T.movieId.iloc[0]])
+
 if __name__ == "__main__":
     import scipy.sparse.linalg                              # noqa
     sp.linalg = scipy.sparse.linalg

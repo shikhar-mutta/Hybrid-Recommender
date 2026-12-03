@@ -23,6 +23,9 @@ popularity bias, communities of taste and the best content weight.
 * Warm accuracy peaks at λ ≈ 0.1 in every split and collapses when content dominates (λ ≥ 0.3).
 * **Cold start** (all ratings of 10 % of films hidden): hybrid recall@10 **0.088 vs 0.026 chance** (3.4×); collaborative methods are at chance.
 * Accurate methods recommend almost only popular films (0–3 % outside the top-10 % most-rated); a degree discount improves accuracy.
+* **By user activity** (quartiles of training ratings): we expected content to help the least active users most; **this is not supported** — the gain over the ratings-only walk is about 5–7 % (relative) in every group, and in precision@10 the absolute gain is smallest for the least active.
+* **By film popularity:** the hybrid beats both item-based CF and content only for films with 50+ training ratings, not for rarely rated ones. It ranks unrated films well only among themselves; from the full catalogue it retrieves none of them.
+* **Tags:** removing tags that could leak test information leaves the hybrid essentially unchanged.
 * Six taste communities (modularity 0.41) differ strongly in genre mix (permutation p ≈ 5·10⁻⁴).
 
 Full discussion: [`report/report.pdf`](report/report.pdf).
@@ -44,8 +47,10 @@ Full discussion: [`report/report.pdf`](report/report.pdf).
 ├── build/
 │   ├── make_full_nb.py          writes the notebook        ┐ regenerate / execute
 │   ├── exec_nb.py               executes the notebook      ┘ the notebook
+│   ├── activity_groups.py   methods compared by user activity (used by the notebook)
+│   ├── extra_checks.py      methods compared by film popularity; effect of tags (used by the notebook)
 │   └── export_web_data.py       exports JSON for the web app
-├── tests/test_project.py        6 sanity tests (no leakage, stochastic matrix, RWR vs exact solve, cold start ...)
+├── tests/test_project.py        11 sanity tests (no leakage, stochastic matrix, RWR vs exact solve, cold start ...)
 ├── server/api.py                live API (stdlib only) for the web app
 ├── web/                         React (Vite) web interface
 ├── report/                      LaTeX report (report.tex, report.pdf) + figs/ + tables/ written by the notebook
@@ -151,7 +156,7 @@ If the UI says it cannot load data: `./run.sh web-data` (re-exports `web/public/
 
 | Command | What it does |
 |---|---|
-| `./run.sh test` | 6 sanity tests |
+| `./run.sh test` | 11 sanity tests |
 | `./run.sh notebook` | regenerate + execute the notebook (figures/tables go to `report/`) |
 | `./run.sh report` | build `report/report.pdf` |
 | `./run.sh all` | test → notebook → report |
@@ -189,8 +194,7 @@ the fusion weight are tuned), and all numbers are averaged over 3 random splits.
 
 ## Declarations and citations
 
-**GenAI:** Claude Code (Anthropic, Claude Sonnet 5.5) was used to help write the code, the notebook, the web interface and the report;
-the design, experiments and interpretation were reviewed by the authors.
+**GenAI:** Claude Code (Anthropic, Claude Sonnet 5.5) was used to help write the code, the notebook, the web interface and the report.
 
 **References:** Linden, Smith & York (2003) item-to-item CF · Fouss, Pirotte, Renders & Saerens (2007) random-walk similarities ·
 Harper & Konstan (2015) MovieLens · Page et al. (1999) PageRank · Reimers & Gurevych (2019) Sentence-BERT · Grover & Leskovec (2016) node2vec ·

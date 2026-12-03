@@ -1,6 +1,6 @@
 import React from "react";
 
-const FIGS = [["fig_data", "Data: ratings and degree distributions"], ["fig_warmup", "Warm-up: personalised PageRank"], ["fig_accuracy", "Accuracy"], ["fig_lambda", "Weight of content λ"],
+const FIGS = [["fig_data", "Data: ratings and degree distributions"], ["fig_warmup", "Warm-up: personalised PageRank"], ["fig_accuracy", "Accuracy"], ["fig_activity", "Accuracy by user activity"], ["fig_items", "Accuracy by film popularity"], ["fig_lambda", "Weight of content λ"],
   ["fig_cold", "Cold start"], ["fig_popularity", "Popularity"], ["fig_tradeoff", "Accuracy vs novelty"], ["fig_communities", "Communities of taste"]];
 export default function Report() {
   return (

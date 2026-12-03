@@ -19,19 +19,51 @@
 \newcommand{\R}{\mathrm{RWR}}
 \newcommand{\pa}{@10}
 
-\title{\textbf{A Hybrid Recommender on a User--Film--Content Graph}\\[2pt]
-\large AIM608 Networks and Semantics I --- End-term Project 4}
-\author{Shikhar Mutta (MT2025114), Hasini Yamsani (BT2024133), D.\ Sreeteja (BT2024160)\\ Mentor: \emph{[mentor]}}
-\date{\today}
+\definecolor{iiitbblue}{RGB}{0,62,126}
+\definecolor{darkgray}{RGB}{80,80,80}
+\hypersetup{pdftitle={A Hybrid Recommender on a User-Film-Content Graph},pdfauthor={Shikhar Mutta, Hasini Yamsani, D. Sreeteja}}
 
 \begin{document}
-\maketitle
+%--------------------------------------------------------------------------------------
+% Title page
+\begin{titlepage}
+\begin{center}
+\vspace*{1.2cm}
+
+{\large\bfseries International Institute of Information Technology Bangalore}\\[0.5em]
+{\normalsize AIM608 Networks and Semantics I}\\[0.2em]
+{\small End-term Project 4}\\[1.5em]
+
+{\color{darkgray}\rule{\linewidth}{0.6pt}}\\[2.5em]
+
+{\LARGE\bfseries End-term Project Report}\\[0.7em]
+{\large\itshape A Hybrid Recommender on a User--Film--Content Graph}\\[2em]
+
+{\color{darkgray}\rule{0.44\linewidth}{0.4pt}}\enspace
+{\color{iiitbblue}$\bullet$}\enspace
+{\color{darkgray}\rule{0.44\linewidth}{0.4pt}}\\[3em]
+
+{\normalsize\bfseries Shikhar Mutta (MT2025114)}\\[0.6em]
+{\normalsize\bfseries Hasini Yamsani (BT2024133)}\\[0.6em]
+{\normalsize\bfseries D.\ Sreeteja (BT2024160)}\\[1.4em]
+{\normalsize Mentor:\ Bhoomika}\\[0.6em]
+{\normalsize \today}
+
+\vfill
+
+\includegraphics[width=4cm]{IIITB_logo.png}
+
+\vspace{1.5cm}
+\end{center}
+\end{titlepage}
+\pagenumbering{roman}
+\tableofcontents
+\newpage
+\pagenumbering{arabic}
 
 \begin{abstract}
-\noindent We build a film recommender on MovieLens \emph{latest-small} in which users, films and content are one graph: ratings link users to films and sentence-embedding similarity links films to films. A random walk with restart (personalised PageRank) on this graph reaches films that similar users liked and films that are similar to those. We implement item-based collaborative filtering, random walk with restart (RWR), a content-only model, a graph hybrid whose content-edge weight $\lambda$ can be varied, a popularity-discounted walk, a score-level late-fusion baseline and a node2vec-style embedding method, and compare them under a protocol with a train/validation/test split made \emph{before} any edge is built. On warm films, a small content weight ($\lambda=0.1$) raises precision@10 from $0.174$ to $0.184$ (gain in each of 3 splits) and accuracy collapses when content dominates ($\lambda\ge0.3$). On \emph{cold-start} films with no ratings, the collaborative methods are at chance, while the hybrid has $3.4\times$ the recall of chance (recall@10 $0.088$ vs.\ $0.026$) already at $\lambda=0.02$. All methods recommend mostly popular films; a popularity discount gives the best warm accuracy (precision@10 $0.197$). Taste communities found by projecting onto users differ strongly in genre mix (permutation $p<10^{-3}$).
+\noindent We build a film recommender on MovieLens \emph{latest-small} in which users, films and content are one graph: ratings link users to films and sentence-embedding similarity links films to films. A random walk with restart (personalised PageRank) on this graph reaches films that similar users liked and films that are similar to those. We implement item-based collaborative filtering, random walk with restart (RWR), a content-only model, a graph hybrid whose content-edge weight $\lambda$ can be varied, a popularity-discounted walk, a score-level late-fusion baseline and a node2vec-style embedding method, and compare them under a protocol with a train/validation/test split made \emph{before} any edge is built. On warm films, a small content weight ($\lambda=0.1$) raises precision@10 from $0.174$ to $0.184$ (gain in each of 3 splits) and accuracy collapses when content dominates ($\lambda\ge0.3$). On \emph{cold-start} films with no ratings, the collaborative methods are at chance, while the hybrid has $3.4\times$ the recall of chance (recall@10 $0.088$ vs.\ $0.026$) already at $\lambda=0.02$. Over all users the hybrid beats each representation alone, but only slightly against item-based CF. Contrary to our expectations, content did not help the least active users most (its relative gain is similar, $5$--$7\,\%$, at all activity levels), and among rated films the hybrid's advantage lies with popular films, not rarely rated ones. Its cold-start advantage applies when unrated films are ranked among themselves; in a ranking of the whole catalogue it does not reach them. Removing the tags that could leak test information leaves the hybrid's scores essentially unchanged. All methods recommend mostly popular films; a popularity discount gives the best warm accuracy (precision@10 $0.197$). Taste communities found by projecting onto users differ strongly in genre mix (permutation $p<10^{-3}$).
 \end{abstract}
-
-\tableofcontents
 
 
 %--------------------------------------------------------------------------------------
@@ -55,7 +87,21 @@ $\displaystyle r\;\leftarrow\;(1-c)\,P_\lambda\,r+c\,e_u$\\[6pt]
 \caption{The network and the walk. $P_{FU}$: user$\to$film transitions (rating-weighted); $P_{UF}$: film$\to$user; $P_{FF}$: film$\to$film (content, cosine-weighted); a film with no ratings uses $\lambda=1$.}\label{fig:schema}
 \end{figure}
 
-\paragraph{Questions.} (Q1) How accurate are item-based CF, RWR and the hybrid (precision/recall@10, hidden 20\,\% of each user's ratings)? (Q2) How well do the methods recommend films with \emph{no} ratings (cold start)? (Q3) Do the methods recommend mostly popular films? (Q4) Do communities of users follow genres? (Q5) At what content weight does accuracy peak? In addition: (Q6) does a graph hybrid beat a simple score-level blend, and (Q7) can a new unrated film be matched to users in the demo?
+\paragraph{Questions.} (Q1) How accurate are item-based CF, RWR and the hybrid (precision/recall@10, hidden 20\,\% of each user's ratings)? (Q2) How well do the methods recommend films with \emph{no} ratings (cold start)? (Q3) Do the methods recommend mostly popular films? (Q4) Do communities of users follow genres? (Q5) At what content weight does accuracy peak? In addition: (Q6) does a graph hybrid beat a simple score-level blend, and (Q7) can a new unrated film be matched to users in the demo? Finally: (Q8) for which \emph{users} and (Q9) for which \emph{films} does the hybrid beat either representation alone, and (Q10) how much do the tags matter?
+
+\subsection{What we compare, and what we expected}\label{sec:design}
+The question is what the \emph{combination} of ratings and content adds over each of them alone.
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}\toprule
+Data & MovieLens latest-small; the same hidden ratings for every method (\cref{sec:protocol}).\\
+Measures & precision@10 and recall@10 on hidden films rated $\ge4$.\\
+Similarity & Ratings alone: cosine between the rating columns of two films. Content alone: cosine between sentence embeddings of the film texts.\\
+Methods & Ratings alone: item-based CF (and the ratings-only walk). Content alone: content profile. Combination: random walk with restart on both kinds of edges.\\
+Baseline & \emph{Popularity}: recommend the most-rated unseen films. It uses no similarity and no personalisation, and is the simplest model a recommender must beat.\\
+Ablation & The ratings-only walk is the hybrid with $\lambda=0$, so \emph{hybrid minus walk} is exactly what the content edges add.\\
+\bottomrule
+\end{tabularx}\caption{Design of the comparison.}\label{tab:design}\end{table}
+\noindent We expected the hybrid to do better than either representation alone (i)~for \textbf{users with few ratings}, who have few rating paths (stated before the comparison by activity was run); (ii)~for \textbf{films with few ratings} and not for popular films (stated before the breakdown by film popularity was run); and (iii)~for \textbf{films with no ratings}, which CF cannot reach and which motivates the design (here the cold-start experiment had been run before the other two analyses). \Cref{sec:answers} gives the outcomes.
 
 \paragraph{Contributions.} Besides the requested models, (i)~we verify the RWR implementation three independent ways (power iteration, exact linear solve, Monte-Carlo walk); (ii)~we show that popularity bias of the walk can be removed with a degree discount and that this is the single largest accuracy gain on warm films; (iii)~we compare the graph hybrid to a late-fusion baseline and to node2vec; (iv)~we measure cold start in two directions (rank cold films per user; rank users per cold film); (v)~all hyper-parameters are chosen on a validation split, and all results are averaged over three random splits.
 
@@ -77,12 +123,12 @@ Let $A\in\mathbb R^{n_U\times n_I}$ be the training rating matrix (rating as wei
 \paragraph{Content similarity.} Each film is a text ``\emph{title. Genres: \dots\ Tags: \dots}''. It is embedded with \texttt{sentence-transformers} (\texttt{all-MiniLM-L6-v2}, 384 dim; \citealt{reimers2019}), vectors are normalised, and each film is linked to its $k=20$ most cosine-similar films (graph symmetrised, weight = cosine). \Cref{tab:nn} shows that the neighbours make sense (\emph{Toy Story}$\to$\emph{Toy Story 3, 2, A Bug's Life}); the genre Jaccard overlap of a film and its nearest neighbour is $0.63$ vs.\ $0.17$ for random pairs. Tags exist for only about $1.6$k films, so many films have thin descriptions (e.g. \emph{3 Idiots} has no tags and is matched with \emph{The Idiots} by its title: a limitation of a text-only content model).
 
 \begin{table}[H]\centering\small
-\begin{tabular}{ll}\toprule
+\resizebox{\linewidth}{!}{\begin{tabular}{ll}\toprule
 Film & Nearest content neighbours (cosine)\\\midrule
 Toy Story (1995) & Toy Story 3 (.88), Toy Story 2 (.85), Toys (.82), A Bug's Life (.82), Shrek (.77)\\
 3 Idiots (2009) & The Idiots (.88), Smart People (.81), Idiots and Angels (.80), Guess Who (.79)\\
 Like Stars on Earth (2007) & O (.80), Ju Dou (.79), W. (.78), L.I.E. (.77), Solas (.77)\\\bottomrule
-\end{tabular}\caption{Examples of content neighbours.}\label{tab:nn}\end{table}
+\end{tabular}}\caption{Examples of content neighbours.}\label{tab:nn}\end{table}
 
 \paragraph{Content only.} A non-graph baseline: cosine between the film embedding and the user's profile (rating-weighted mean embedding of liked films).
 
@@ -91,13 +137,14 @@ Like Stars on Earth (2007) & O (.80), Ju Dou (.79), W. (.78), L.I.E. (.77), Sola
 \paragraph{Other approaches.} (a)~\emph{Popularity discount:} the stationary mass of the walk grows with film degree, so scores are divided by $(1+n_i)^{\beta}$ ($n_i$ = number of training ratings). (b)~\emph{Late fusion:} $(1-\alpha)\,\text{minmax}(\text{item-CF})+\alpha\,\text{minmax}(\text{content})$, a non-graph hybrid used as a baseline. (c)~\emph{node2vec} \citep{grover2016}: random walks on the hybrid graph, skip-gram with negative sampling (own PyTorch implementation, 64 dim, 5 walks of length 30 per node, window 4; walks are first-order, i.e.\ $p=q=1$, which is DeepWalk \citep{perozzi2014}); score = cosine of user and film embeddings.
 
 %--------------------------------------------------------------------------------------
-\section{Experimental protocol}
+\section{Experimental protocol}\label{sec:protocol}
 \begin{itemize}\setlength\itemsep{0pt}
-\item \textbf{Split before edges are built.} For every user $20\%$ of the ratings (at least one) are hidden as the test set; all graphs, similarity matrices, popularity counts and user profiles are built from the remaining $80\%$ only (no test leakage). \emph{Relevant} films = hidden films rated $\ge4$; precision@10, recall@10 and NDCG@10 are averaged over users with at least one relevant film ($\approx600$).
+\item \textbf{Split before edges are built.} For every user $20\%$ of the ratings (at least one) are hidden as the test set; all graphs, similarity matrices, popularity counts and user profiles are built from the remaining $80\%$ only (no test ratings are used). The one exception is the film text, which uses all tags; \cref{sec:tags} measures the effect. \emph{Relevant} films = hidden films rated $\ge4$; precision@10, recall@10 and NDCG@10 are averaged over users with at least one relevant film ($\approx600$).
 \item \textbf{Validation.} Hyper-parameters --- restart probability $c\in\{0.3,0.5,0.7\}$, content weight $\lambda$, discount $\beta$, fusion weight $\alpha$ --- are chosen on a validation split taken from the training set (15\,\% of each user's training ratings). The test set is never used for tuning. The $\lambda$ sweep on test (Q5) is reported separately, as an analysis. $k=20$ content neighbours unless stated.
 \item \textbf{Repetitions.} All numbers are mean $\pm$ standard deviation over \textbf{3 random splits} (seeds 0, 1, 2).
 \item \textbf{Cold start.} $10\%$ of the films that have $\ge5$ ratings ($365$ films) have \emph{all} their ratings removed from training. For each user we rank only these cold films (the ``new releases'' shelf), and relevant = liked in the hidden data. A \emph{Random} ranking is the reference. Reverse direction: for each cold film we rank users (by the film's rank within each user's cold list) and report precision@10 over users who liked it and its lift over the film's base rate.
 \item \textbf{Popularity.} Share of recommended films outside the top $10\%$ most-rated films (training counts), plus catalogue coverage.
+\item \textbf{Paired comparisons} (\cref{sec:alone,sec:activity,sec:items,sec:tags}). Each user's score is averaged over the 3 splits and two methods are compared user by user, with 95\,\% bootstrap intervals over users ($10{,}000$ resamples, not corrected for multiple comparisons). A \emph{win} means the hybrid is above both item-based CF and content only with intervals that exclude zero; a \emph{loss} means it is clearly below either. Because users are averaged first, means differ slightly from \cref{tab:acc}.
 \end{itemize}
 Code: \texttt{src/hybrid\_rec.py}, notebook \texttt{hybrid\_recommender.ipynb} (contains the code behind every number and figure).
 
@@ -122,12 +169,30 @@ Item-based CF and the ratings-only RWR are equally accurate (precision@10 $0.174
 
 Jointly discounting popularity \emph{and} using content in the hybrid ($0.187$) was chosen on validation with a small $\beta$ ($0.0$--$0.2$) because larger $\beta$ over-promotes the obscure films that content edges bring in. Hence on warm films the two remedies against popularity bias (a discount and content edges) do not add up in our experiments; we discuss this in \cref{sec:disc}.
 
+\subsection{The hybrid against each representation alone}\label{sec:alone}
+\begin{table}[H]\centering\footnotesize\resizebox{\linewidth}{!}{\input{tables/overall_diff.tex}}
+\caption{All users: each method, and the hybrid minus that method (paired, 95\,\% interval).}\label{tab:alone}\end{table}
+Over all users the hybrid beats \emph{both} representations alone. Against content only the margin is very large ($+0.179$ precision@10); against item-based CF it is small ($+0.010$ $[0.003,0.017]$). It is also well above the popularity baseline. The combination therefore adds a small, consistent amount to what ratings already give on rated films. It does not give the best score: the popularity-discounted walk, which uses no content, is clearly higher.
+
+\subsection{Does the hybrid win where we expect it to? Users by activity (Q8)}\label{sec:activity}
+\textbf{Expectation} (stated before running): content edges help most for users with \emph{few} ratings, who have the fewest rating paths. We split the users into quartiles by number of training ratings and compare the methods within each group, on the same 3 splits and tuned settings as above. The baseline is popularity (no similarity, no personalisation). Each user's score is averaged over the splits; differences are paired per user with 95\,\% bootstrap intervals (not corrected for multiple comparisons). The ratings-only walk differs from the hybrid only in lacking content edges, so their difference is what content adds.
+
+\begin{table}[H]\centering\scriptsize\resizebox{\linewidth}{!}{\input{tables/activity.tex}}
+\caption{precision@10 (P) and recall@10 (R) by user activity, Q1 = fewest training ratings.}\label{tab:act}\end{table}
+\begin{table}[H]\centering\footnotesize\resizebox{\linewidth}{!}{\input{tables/activity_gain.tex}}
+\caption{Hybrid minus ratings-only walk, with 95\,\% interval, and the same gain relative to the walk's score. Group sizes and training-rating ranges in the first column.}\label{tab:actgain}\end{table}
+\begin{figure}[H]\centering\includegraphics[width=\linewidth]{fig_activity}
+\caption{Methods by activity group, and the precision@10 gain from content edges with 95\,\% intervals.}\label{fig:act}\end{figure}
+
+\textbf{The expectation is not supported.} In precision@10 the gain from content edges is \emph{smallest} for the least active users ($+0.004$, interval includes zero) and largest for the most active ($+0.016$); the difference Q1$-$Q4 is $-0.012$ $[-0.020,-0.004]$. In recall@10 the Q1 gain does not differ clearly from the other groups. Because active users have more hidden films, absolute scores are not comparable across groups; relative to the ratings-only walk the gain is about $5$--$7\,\%$ in every group (an analysis we added after seeing the scales). So content helps by a similar proportion at all activity levels, not especially the sparse users. Against \emph{both} representations alone, the hybrid wins clearly only in precision@10 for Q4, and only narrowly against item-based CF ($+0.024$ $[0.002,0.044]$); it is far ahead of content-only everywhere, and the other differences to item-based CF are not clear. The popularity-discounted walk is ahead of the hybrid on average in Q1, Q3 and Q4 and level in Q2. A caveat: every user has at least $20$ ratings, so this compares less and more active users, not brand-new ones; and $\lambda$ was tuned for all users together.
+
+%--------------------------------------------------------------------------------------
 \subsection{The weight of content (Q5)}
 \begin{figure}[H]\centering\includegraphics[width=\linewidth]{fig_lambda}
 \caption{Effect of the weight of content edges $\lambda$ (symlog axis). Left: warm accuracy. Middle: share of recommendations outside the top-10\,\% popular films. Right: cold-start films.}\label{fig:lam}\end{figure}
 \begin{table}[H]\centering\small\input{tables/lambda.tex}\caption{Sweep of $\lambda$ (hybrid, $c=0.7$, $k=20$; mean over 3 splits; $\pm$ is the s.d.\ of precision).}\label{tab:lam}\end{table}
 
-\textbf{Accuracy on warm films peaks at $\lambda\approx0.1$ in all 3 splits} (precision@10 $0.184$ vs.\ $0.174$ at $\lambda=0$), is flat for $0.05\le\lambda\le0.15$, and then \emph{falls sharply}: at $\lambda=0.3$ it is $0.099$ and for $\lambda\ge0.5$ below $0.025$, where recommendations are almost purely content-driven (tail share $>0.8$). Content edges therefore act as a gentle regulariser: a little content smooths the sparse rating graph, but too much lets the walker leak into obscure content-similar films that nobody rated. In contrast, \textbf{for cold films a very small content weight already suffices}: cold recall@10 jumps from $0.030$ ($\lambda=0$, chance) to $0.0875$ at $\lambda=0.02$ and then stays flat ($\approx0.088$--$0.089$). So the same hybrid with $\lambda\approx0.1$ is simultaneously near-best for warm and for cold films.
+\textbf{Accuracy on warm films peaks at $\lambda\approx0.1$ in all 3 splits} (precision@10 $0.184$ vs.\ $0.174$ at $\lambda=0$), is flat for $0.05\le\lambda\le0.15$, and then \emph{falls sharply}: at $\lambda=0.3$ it is $0.099$ and for $\lambda\ge0.5$ below $0.025$, where recommendations are almost purely content-driven (tail share $>0.8$). A little content therefore helps (most of the extra hits are on popular films, \cref{sec:items}), but too much lets the walker leak into obscure content-similar films that nobody rated. In contrast, \textbf{for cold films a very small content weight already suffices}: cold recall@10 jumps from $0.030$ ($\lambda=0$, chance) to $0.0875$ at $\lambda=0.02$ and then stays flat ($\approx0.088$--$0.089$). So the same hybrid with $\lambda\approx0.1$ is simultaneously near-best for warm and for cold films.
 
 Robustness (hybrid, $\lambda=0.1$): the restart probability matters ($c=0.15$: $0.154$; $0.5$: $0.176$; $0.7$: $0.184$; $0.85$: $0.168$) and the number of content neighbours much less ($k=5$: $0.177$, $10$: $0.186$, $20$: $0.184$, $40$: $0.181$); see \cref{tab:ck}. A large restart probability keeps the walk close to the user, which suits sparse data.
 
@@ -142,8 +207,32 @@ Robustness (hybrid, $\lambda=0.1$): the restart probability matters ($c=0.15$: $
 \begin{figure}[H]\centering\includegraphics[width=.85\linewidth]{fig_cold}
 \caption{Cold-start performance.}\label{fig:cold}\end{figure}
 
-As expected, the collaborative methods (item-CF and ratings-only RWR) are at chance on cold films (precision@10 $0.023$ vs.\ $0.021$ for Random). The content-profile model is only slightly better ($0.025$) because users' liked films are dominated by popular genres. The \textbf{hybrid has recall@10 $0.088$, $3.4\times$ the recall of chance ($0.026$)}, and precision@10 $0.057$ vs.\ $0.021$. In the reverse direction (which users should get a new film), the hybrid has a lift of $2.9$ over random; node2vec on the hybrid graph, which is poor on warm films, is the best here ($3.2$), consistent with it encoding content neighbourhoods. The cold-start variance is larger because only $\approx365$ films have a few likers each.
+As expected, the collaborative methods (item-CF and ratings-only RWR) are at chance on cold films (precision@10 $0.023$ vs.\ $0.021$ for Random). The content-profile model is only slightly better ($0.025$; \cref{sec:tags} shows that it depends on how the cold films are described). The \textbf{hybrid has recall@10 $0.088$, $3.4\times$ the recall of chance ($0.026$)}, and precision@10 $0.057$ vs.\ $0.021$. In the reverse direction (which users should get a new film), the hybrid has a lift of $2.9$ over random; node2vec on the hybrid graph, which is poor on warm films, is the best here ($3.2$), consistent with it encoding content neighbourhoods. The cold-start variance is larger because only $\approx365$ films have a few likers each.
 
+\subsection{Which films does the hybrid win on? (Q9)}\label{sec:items}
+\paragraph{Films with no ratings, ranked among themselves.} Paired over users, the hybrid is clearly above every other method on the cold shelf (\cref{tab:colddiff}), including both representations alone. These intervals reflect variation between users, not the choice of cold films; the spread between splits is larger (\cref{tab:cold}).
+\begin{table}[H]\centering\footnotesize\resizebox{\linewidth}{!}{\input{tables/cold_diff.tex}}
+\caption{Cold start, paired over users: each method, and the hybrid minus that method.}\label{tab:colddiff}\end{table}
+
+\paragraph{Rated films by popularity, ranked against the whole catalogue.} For each band of training ratings we measure the share of a user's hidden liked films in that band that reach the top 10.
+\begin{table}[H]\centering\footnotesize\resizebox{\linewidth}{!}{\input{tables/items.tex}}
+\caption{recall@10 by number of training ratings of the hidden film (``hidden liked'' is summed over the 3 splits).}\label{tab:items}\end{table}
+\begin{table}[H]\centering\footnotesize\resizebox{\linewidth}{!}{\input{tables/items_diff.tex}}
+\caption{The hybrid against each representation alone, by film popularity.}\label{tab:itemsdiff}\end{table}
+\begin{figure}[H]\centering\includegraphics[width=\linewidth]{fig_items}
+\caption{recall@10 by film popularity. Each panel has its own scale.}\label{fig:items}\end{figure}
+
+\textbf{The expectation is not supported.} For films with $1$--$9$ ratings every method finds almost nothing. For $10$--$49$ ratings item-based CF finds clearly more than the hybrid. The hybrid wins only for films with $50$ or more ratings. The content edges do let the walk reach somewhat rarer films than the ratings-only walk, but most of its extra hits (about $150$ of $180$) are still on films with $50$ or more ratings. About $59\,\%$ of hidden liked films have fewer than $50$ training ratings, and no method retrieves many of them.
+
+\textbf{Films with no ratings are never retrieved by the hybrid from the full catalogue} ($0$ of $935$): rated films take all the top places. The cold-start result therefore depends on showing unrated films separately, for example on a ``new releases'' shelf. A system that mixes them into one list would need a further rule, such as reserving some positions for new films; we have not tested one.
+
+\subsection{How much do tags matter? (Q10)}\label{sec:tags}
+The film text uses all tags, so a tag that a user attached to a film whose rating is hidden could carry test information into the content edges. We repeated two experiments with the same tuned parameters, re-embedding the films affected: (a)~on the warm splits we removed every such tag ($622$--$734$ of $3{,}683$ tag applications per split); (b)~on cold start we removed \emph{all} tags of the cold films ($267$--$284$ applications), leaving title and genres.
+\begin{table}[H]\centering\footnotesize\resizebox{\linewidth}{!}{\input{tables/tags.tex}}
+\caption{Effect of removing tags; the last column is the change of the hybrid (paired, 95\,\% interval).}\label{tab:tags}\end{table}
+On rated films the leaked tags make little difference: the hybrid changes by $-0.001$ in precision@10 (interval includes zero) and, without them, is still above the ratings-only walk ($+0.009$ $[0.006,0.012]$). On cold films the hybrid is unchanged. Content only, in contrast, \emph{improves} when the cold films lose their tags (precision@10 $0.023\to0.035$), although it stays clearly below the hybrid; we have not established why. So our conclusions about the hybrid do not rest on the tags, while the content-only cold-start numbers are sensitive to how a film is described.
+
+%--------------------------------------------------------------------------------------
 \subsection{Popularity (Q3)}
 \begin{table}[H]\centering\scriptsize\resizebox{\linewidth}{!}{\input{tables/popularity.tex}}
 \caption{Popularity and diversity of the recommendations ($k=10$): fraction of recommended films outside the top $10\%$ most-rated films, catalogue coverage and mean $\log(1+\#\text{ratings})$ of recommended films.}\label{tab:pop}\end{table}
@@ -164,20 +253,33 @@ Projecting the user--film graph onto users (cosine of mean-centred rating vector
 
 %--------------------------------------------------------------------------------------
 \section{Discussion}\label{sec:disc}
-\paragraph{What does each kind of edge contribute?} Rating edges carry nearly all of the warm accuracy: content only reaches $0.003$ and $\lambda\ge0.5$ is far worse than $\lambda=0$. Content edges contribute (i)~a modest but consistent regularisation gain on warm films at $\lambda\approx0.1$ ($+0.010$ precision@10), and (ii)~\emph{all} the cold-start ability: without them cold films cannot be reached and the recommender is at chance; with them recall is $3.4\times$ chance, already at $\lambda=0.02$. Hence the hybrid is no worse than CF where CF works, and works where CF fails.
+\subsection{Does the hybrid win where we expected?}\label{sec:answers}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.27\linewidth}>{\raggedright\arraybackslash}p{.17\linewidth}X@{}}\toprule
+Where we expected a win & Outcome & Evidence\\\midrule
+Users with few ratings & Not supported & Gain from content edges not clearly above zero in precision@10 or recall@10 for the least active quarter; relative gain similar in all quarters (\cref{sec:activity}).\\
+Films with few ratings & Not supported & No clear difference for $1$--$9$ ratings; behind item-based CF for $10$--$49$; ahead only for $50+$ (\cref{sec:items}).\\
+Films with no ratings & Supported, on a separate shelf & Clearly above both representations when cold films are ranked among themselves; none retrieved from the full catalogue (\cref{sec:items}).\\
+\addlinespace
+All users (overall) & Small win & $+0.010$ precision@10 over item-based CF; far above content only; below the popularity-discounted walk (\cref{sec:alone}).\\
+\bottomrule
+\end{tabularx}\caption{Expectations and outcomes.}\label{tab:answers}\end{table}
+\noindent\textbf{What the combination adds}, then, is two things: a small improvement in accuracy on rated films, spread over users of all activity levels and mostly on popular films, and a way to rank films that have no ratings.
+
+\paragraph{What does each kind of edge contribute?} Rating edges carry nearly all of the warm accuracy: content only reaches $0.003$ and $\lambda\ge0.5$ is far worse than $\lambda=0$. Content edges contribute (i)~a modest but consistent regularisation gain on warm films at $\lambda\approx0.1$ ($+0.010$ precision@10), and (ii)~\emph{all} the cold-start ability: without them cold films cannot be reached and the recommender is at chance; with them recall on the shelf of cold films is $3.4\times$ chance, already at $\lambda=0.02$. Hence the hybrid is no worse than CF where CF works (in no activity group is it clearly behind item-based CF, \cref{sec:activity}), and can rank unrated films, where CF cannot.
 
 \paragraph{Popularity and the interaction between remedies.} The walk's stationary mass is proportional to degree, so the plain RWR is a ``popular-films-in-the-neighbourhood'' recommender. Dividing by $(1+n_i)^{\beta}$ is the cheapest improvement we found (precision $0.174\to0.197$), larger than the content gain. Combining both in our grid-tuned model gave $0.187$ only, because the validation procedure preferred a tiny $\beta$ when content edges were already adding obscure films. A better combination (e.g.\ discounting only the mass arriving through rating edges) is a natural next step.
 
-\paragraph{Limitations.} (1)~\emph{latest-small} is small ($610$ users); standard deviations over splits are about $0.005$, so differences below $\approx0.01$ should be read with care. Our $\lambda$ gain is of that size but is consistently positive in each split. (2)~Content text is short, and many films have no tags; the tag genome of MovieLens-25M would give richer content edges and probably a larger warm-film gain; we did not use it. (3)~The relevance of the hidden data is incomplete (a film not rated is not necessarily disliked), which penalises recommendations of obscure films. (4)~Random-walk scores are not comparable across users, so the user-side cold-start metric uses rank percentiles. (5)~node2vec uses first-order walks with little tuning. (6)~Hyper-parameters were tuned on a coarse grid.
+\paragraph{Limitations.} (1)~\emph{latest-small} is small ($610$ users); standard deviations over splits are about $0.005$, so differences below $\approx0.01$ should be read with care. Our $\lambda$ gain is of that size but is consistently positive in each split. (2)~Content text is short, and many films have no tags; the tag genome of MovieLens-25M would give richer content edges and might give a larger warm-film gain; we did not use it. (3)~The relevance of the hidden data is incomplete (a film not rated is not necessarily disliked), which penalises recommendations of obscure films. (4)~Random-walk scores are not comparable across users, so the user-side cold-start metric uses rank percentiles. (5)~node2vec uses first-order walks with little tuning. (6)~Hyper-parameters were tuned on a coarse grid. (7)~Every user in the data has at least $20$ ratings, so the comparison by activity (\cref{sec:activity}) is between less and more active users and says nothing about brand-new users. (8)~The content weight $\lambda$ was tuned for all users together; a value tuned for each activity group might change the comparison between groups. (9)~The confidence intervals are not corrected for making many comparisons, so an interval that only narrowly excludes zero is weak evidence. (10)~The tag check (\cref{sec:tags}) kept the hyper-parameters tuned with all tags. (11)~The cold-start results assume unrated films are ranked among themselves; from the full catalogue the hybrid retrieves none of them (\cref{sec:items}). (12)~All results are offline, on hidden ratings; we did not test recommendations with real users.
 
-\paragraph{Originality.} Beyond the brief we contribute: three-way verification of the RWR; the degree-discounted walk as an answer to the popularity question; a late-fusion baseline to test whether the graph form matters; cold start in both directions (films-per-user and users-per-film); a permutation test for the genre structure of communities; and a $\lambda$--$k$--$c$ robustness study.
+\paragraph{Originality.} Beyond the brief we contribute: three-way verification of the RWR; the degree-discounted walk as an answer to the popularity question; a late-fusion baseline to test whether the graph form matters; cold start in both directions (films-per-user and users-per-film); a permutation test for the genre structure of communities; a $\lambda$--$k$--$c$ robustness study; paired comparisons by user activity and by film popularity with expectations stated beforehand; and a check of how much the tags matter.
 
 \section{Conclusions}
-A single graph with rating edges and content edges, explored by a random walk with restart, gives a recommender that is as accurate as item-based CF on warm films (and slightly better with $\lambda\approx0.1$: precision@10 $0.184$ vs.\ $0.174$), and recommends cold films with $3.4\times$ the recall of chance. Content must be a minor ingredient ($\lambda\le0.15$) for accuracy but a very small amount is enough for cold start. Popular films dominate all accurate recommenders; a degree discount reduces this and improves accuracy. Taste communities exist and differ significantly in genre mix.
+A single graph with rating edges and content edges, explored by a random walk with restart, is slightly more accurate than item-based CF on rated films with $\lambda\approx0.1$ (precision@10 $0.184$ vs.\ $0.174$), far more accurate than content alone, and well above the popularity baseline. It ranks films with no ratings with $3.4\times$ the recall of chance when they are shown separately. It did not win where we expected among users or among rarely rated films: content helps by a similar proportion at all activity levels, and the gain on rated films is mostly on popular ones. Content must be a minor ingredient ($\lambda\le0.15$) for accuracy, but a very small amount is enough for cold start. Popular films dominate all accurate recommenders; a degree discount reduces this and gives higher accuracy than the content edges do. Taste communities exist and differ significantly in genre mix. Two natural next steps are a rule that gives new films places in the main list, and richer content from the MovieLens-25M tag genome.
 
 %--------------------------------------------------------------------------------------
 \section*{Tools, GenAI declaration and contributions}
-\textbf{GenAI:} Claude Code (Anthropic, Claude Sonnet 5.5) was used to help write the code in \texttt{src/} and the notebook, and to draft this report. The design, the experiments and the interpretation were checked by the authors. \textbf{Libraries:} numpy, scipy, pandas, scikit-learn, NetworkX \citep{hagberg2008}, matplotlib, PyTorch \citep{paszke2019}, sentence-transformers \citep{reimers2019}. \textbf{Data:} MovieLens latest-small \citep{harper2015}. \textbf{Member contributions:} \emph{[to be filled in by the group]}.
+\textbf{GenAI:} Claude Code (Anthropic, Claude Sonnet 5.5) was used to help write the code in \texttt{src/} and the notebook, and to draft this report. \textbf{Libraries:} numpy, scipy, pandas, scikit-learn, NetworkX \citep{hagberg2008}, matplotlib, PyTorch \citep{paszke2019}, sentence-transformers \citep{reimers2019}. \textbf{Data:} MovieLens latest-small \citep{harper2015}. \textbf{Member contributions:} \emph{[to be filled in by the group]}.
 
 \begin{thebibliography}{99}\small
 \bibitem[Linden et~al.(2003)]{linden2003} G.~Linden, B.~Smith, J.~York. Amazon.com recommendations: item-to-item collaborative filtering. \emph{IEEE Internet Computing}, 7(1):76--80, 2003.

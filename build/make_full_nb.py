@@ -22,7 +22,7 @@ md(r"""
 
 **Protocol.** Every number comes from code in `src/hybrid_rec.py`, executed here. Ratings are split **before any edge is built** (20 % of each user's ratings hidden; a further 15 % of the remaining training ratings is used as a validation set for choosing hyper-parameters, so the test set is never used for tuning). A film is *liked* if rated ≥ 4. Results are averaged over 3 random splits (seeds 0, 1, 2).
 
-**GenAI declaration.** Claude Code (Anthropic, model Claude Sonnet 5.5) was used to help write the code and the report. All design decisions, the experiments and their interpretation were reviewed by the authors.
+**GenAI declaration.** Claude Code (Anthropic, model Claude Sonnet 5.5) was used to help write the code and the report.
 **Libraries.** numpy, scipy, pandas, scikit-learn, networkx, matplotlib, PyTorch, sentence-transformers (`all-MiniLM-L6-v2`, Reimers & Gurevych 2019). Full references are in the report.
 """)
 
@@ -448,7 +448,150 @@ hid.to_latex("report/tables/hidden_films.tex", index=False, escape=True, column_
 """)
 
 md(r"""
-## 12. Summary of findings
+## 12. Accuracy by user activity — does the hybrid win where we expect?
+
+**Expectation (stated before running).** Content edges should help most for users with **few** ratings: they have the fewest rating paths.
+
+Same 3 splits and tuned hyper-parameters as §6 (the code first checks that it reproduces the §6 scores). Users are cut into quartiles by number of **training** ratings; each user's precision@10 and recall@10 is averaged over the splits, and differences are paired per user with 95 % bootstrap intervals. The ratings-only walk differs from the hybrid only in having no content edges, so *hybrid − ratings-only walk* is what content adds. A group is a **win** if the hybrid beats both item-based CF and content-only with intervals above zero. The intervals are not corrected for the number of comparisons. Precision and recall are on different scales in different groups (active users have more hidden films), so compare methods **within** a group; the relative gain was added to help compare across groups.
+""")
+
+code(r"""
+sys.path.insert(0, "build")
+import activity_groups as AG
+act = AG.run(); AG.save(act)
+AT = AG.table(act)
+for col, lab in [("precision_at_10", "precision@10"), ("recall_at_10", "recall@10")]:
+    print(lab); display(AT.pivot(index="method", columns="group", values=col).loc[AG.METHODS, AG.GROUPS].round(4))
+""")
+
+code(r"""
+ci = lambda d, f="{:+.3f}": "%s [%s, %s]" % (f.format(d["mean"]), f.format(d["ci"][0]), f.format(d["ci"][1]))
+rows = []
+for G in act["groups"]:
+    for m, lab in [("p", "precision@10"), ("r", "recall@10")]:
+        rows.append({"group": G["name"], "metric": lab, "hybrid - item-CF": ci(G["diff"][m][AG.ICF]),
+                     "hybrid - ratings-only walk": ci(G["diff"][m][AG.WALK]),
+                     "relative to walk": "{:+.1%}".format(G["relative_gain"][m]["mean"]),
+                     "vs both alone": G["verdict"][m]})
+display(pd.DataFrame(rows))
+print("Gain from content edges in Q1 minus gain in another group (positive would support the expectation):")
+for m, lab in [("p", "precision@10"), ("r", "recall@10")]:
+    for g, d in act["q1_gain_minus_other"][m].items():
+        print(f"  {lab:13s} Q1 - {g:10s} {ci(d, '{:+.4f}')}")
+
+# report table
+SHORT = ["Popularity", AG.ICF, AG.CONTENT, AG.WALK, "RWR + popularity discount", AG.HYB]
+tex = {}
+for m, lab in [("p", "P"), ("r", "R")]:
+    for G in act["groups"]:
+        tex[(lab, G["name"].split()[0])] = ["%.3f" % G["mean"][m][n] for n in SHORT]
+tt = pd.DataFrame(tex, index=SHORT)
+tt.columns = [f"{a}@10 {b}" for a, b in tt.columns]
+open("report/tables/activity.tex", "w").write(tt.to_latex(escape=True, column_format="l" + "c"*8))
+dt = pd.DataFrame([{"group": f"{G['name']} ({G['users']} users, {G['min_train']}-{G['max_train']} ratings)",
+                    "P@10 gain": ci(G["diff"]["p"][AG.WALK]), "relative": "{:+.1%}".format(G["relative_gain"]["p"]["mean"]),
+                    "R@10 gain": ci(G["diff"]["r"][AG.WALK]), "relative ": "{:+.1%}".format(G["relative_gain"]["r"]["mean"])}
+                   for G in act["groups"]])
+open("report/tables/activity_gain.tex", "w").write(dt.to_latex(index=False, escape=True, column_format="lcccc"))
+
+fig, ax = plt.subplots(1, 3, figsize=(12, 3.4))
+x = np.arange(4)
+for a, m, lab in [(ax[0], "p", "precision@10"), (ax[1], "r", "recall@10")]:
+    for j, n in enumerate(SHORT):
+        a.bar(x + (j - 2.5) * .13, [G["mean"][m][n] for G in act["groups"]], .13, color=COL[n], label=n)
+    a.set_xticks(x); a.set_xticklabels(AG.GROUPS, fontsize=8); a.set_title(lab)
+d = [G["diff"]["p"][AG.WALK] for G in act["groups"]]
+ax[2].errorbar(x, [v["mean"] for v in d], yerr=[[v["mean"] - v["ci"][0] for v in d], [v["ci"][1] - v["mean"] for v in d]], fmt="o", color="#d62728", capsize=3)
+ax[2].axhline(0, color="gray", lw=1); ax[2].set_xticks(x); ax[2].set_xticklabels(AG.GROUPS, fontsize=8); ax[2].set_title("precision@10 gain from content edges")
+fig.legend(*ax[0].get_legend_handles_labels(), loc="lower center", ncol=6, fontsize=8, bbox_to_anchor=(.5, -.07))
+plt.tight_layout(); savefig("fig_activity"); plt.show()
+""")
+
+md(r"""
+**Verdict: the expectation is not supported.**
+
+* In **precision@10** the gain from content edges is *smallest* for the least active users and largest for the most active; the Q1 − Q4 difference is clearly below zero. In **recall@10** the Q1 gain does not differ clearly from the other groups.
+* **Relative** to the ratings-only walk the gain is roughly 5–7 % in every group, so there is no sign that content helps sparse users in particular. In Q1 the gain is not clearly above zero.
+* Against **both** representations alone the hybrid wins only for the most active users in precision@10 (and only narrowly against item-based CF). It is far ahead of content-only everywhere; against item-based CF the other differences are not clear.
+* The **popularity-discounted walk** is ahead of the hybrid on average in Q1, Q3 and Q4, and level with it in Q2.
+""")
+
+md(r"""
+## 13. Which items does the hybrid win on, and how much do tags matter?
+
+**A. Items. Expectation (written before this breakdown was first run):** the hybrid finds more of the hidden liked films than either representation alone for films with **few** training ratings, and not for popular films. For each user and each band of film popularity we measure the share of the user's hidden liked films in that band that reach the top 10 of the full ranking. (The cold-start result for films with *no* ratings, §7, was already known; here it only gets paired intervals.)
+
+**B. Tags.** The film text uses all tags, including tags a user attached to a film whose rating is hidden. Warm splits: those tags are removed. Cold start: *all* tags of the cold films are removed. Films are re-embedded; hyper-parameters stay as tuned.
+
+All numbers here are averaged per user over the 3 splits, so overall means differ slightly from §6 (which averages over splits). Intervals are 95 % bootstrap intervals over users, not corrected for multiple comparisons.
+""")
+
+code(r"""
+import extra_checks as XC
+ex = XC.run(); XC.save(ex)
+ci = lambda d, f="{:+.3f}": "%s [%s, %s]" % (f.format(d["mean"]), f.format(d["ci"][0]), f.format(d["ci"][1]))
+
+def versus(block):                      # every method against the hybrid, precision and recall
+    rows = {}
+    for n in block["p"]["mean"]:
+        rows[n] = {"P@10": "%.3f" % block["p"]["mean"][n], "hybrid minus it (P)": "" if n == XC.HYB else ci(block["p"]["diff"][n]),
+                   "R@10": "%.3f" % block["r"]["mean"][n], "hybrid minus it (R)": "" if n == XC.HYB else ci(block["r"]["diff"][n])}
+    return pd.DataFrame(rows).T
+
+for name, key in [("overall_diff", "overall"), ("cold_diff", "cold")]:
+    t = versus(ex[key]); print(key, "- verdict vs both alone:", {m: ex[key][m]["verdict"] for m in "pr"}); display(t)
+    open(f"report/tables/{name}.tex", "w").write(t.to_latex(escape=True, column_format="lcccc"))
+""")
+
+code(r"""
+BAND = {"0": "no ratings", "1-9": "1-9 ratings", "10-49": "10-49 ratings", "50+": "50+ ratings"}
+COLS = [("Popularity", "Popularity"), (XC.ICF, "Item CF"), (XC.CONTENT, "Content"), (XC.WALK, "Walk"),
+        ("RWR + popularity discount", "Walk+disc."), (XC.HYB, "Hybrid")]
+it = pd.DataFrame([{"film in training": BAND[G["bin"]], "hidden liked": G["hidden_liked"],
+                    **{lab: "%.4f" % G["recall"][n] for n, lab in COLS}} for G in ex["items"]])
+iv = pd.DataFrame([{"film in training": BAND[G["bin"]], "hybrid - item CF": ci(G["diff"][XC.ICF], "{:+.4f}"),
+                    "hybrid - content": ci(G["diff"][XC.CONTENT], "{:+.4f}"), "vs both alone": G["verdict"]} for G in ex["items"]])
+hits = pd.DataFrame([{"film in training": BAND[G["bin"]], **{lab: G["hits"][n] for n, lab in COLS}} for G in ex["items"]])
+print("recall@10 by film popularity (full ranking)"); display(it); display(iv)
+print("number of hidden liked films found (3 splits together)"); display(hits)
+open("report/tables/items.tex", "w").write(it.to_latex(index=False, escape=True, column_format="lc" + "c"*6))
+open("report/tables/items_diff.tex", "w").write(iv.to_latex(index=False, escape=True, column_format="lccc"))
+
+fig, ax = plt.subplots(1, 4, figsize=(12, 3.0))
+for a, G in zip(ax, ex["items"]):
+    a.bar(range(len(COLS)), [G["recall"][n] for n, _ in COLS], color=[COL[n] for n, _ in COLS])
+    a.set_xticks(range(len(COLS))); a.set_xticklabels([l for _, l in COLS], rotation=60, ha="right", fontsize=8)
+    a.set_title(BAND[G["bin"]] + " (own scale)", fontsize=9)
+ax[0].set_ylabel("recall@10"); plt.tight_layout(); savefig("fig_items"); plt.show()
+""")
+
+code(r"""
+rows = []
+for setting, lab in [("warm", "rated films"), ("cold", "cold films")]:
+    for m, ml in [("p", "P@10"), ("r", "R@10")]:
+        v = ex["tags"][setting][m]; a = v["mean"]
+        rows.append({"setting": f"{lab}, {ml}", "content: all tags": "%.3f" % a["content"], "content: removed": "%.3f" % a["content_clean"],
+                     "hybrid: all tags": "%.3f" % a["hybrid"], "hybrid: removed": "%.3f" % a["hybrid_clean"],
+                     "hybrid change": ci(v["hybrid_change"])})
+tg = pd.DataFrame(rows); display(tg)
+open("report/tables/tags.tex", "w").write(tg.to_latex(index=False, escape=True, column_format="lccccc"))
+display(pd.DataFrame(ex["removed"]))
+for setting, D in ex["tags"].items():
+    for m, v in D.items():
+        for k in v:
+            if k != "mean": print(f"{setting} {m}@10 {k:36s} {ci(v[k], '{:+.4f}')}")
+""")
+
+md(r"""
+**Answers.**
+
+* **Items: the expectation is not supported.** For films with 1–9 ratings every method finds almost nothing and there is no clear difference. For 10–49 ratings item-based CF finds clearly more than the hybrid. The hybrid beats both representations alone for films with **50 or more** ratings.
+* **Films with no ratings** are never found by the hybrid in the full ranking (they compete with rated films). Its cold-start advantage (clear over every method, paired) applies when unrated films are ranked **among themselves**, as on a "new releases" shelf.
+* **Tags:** removing the tags of hidden ratings changes the hybrid very little (interval includes zero), and it still beats the ratings-only walk. Removing all tags of cold films leaves the hybrid unchanged; content-only improves, but stays below the hybrid.
+""")
+
+md(r"""
+## 14. Summary of findings
 
 The numbers are in the tables above and in the report (`report/report.pdf`); the discussion there answers each of the brief's investigation questions. Reproduce everything with: `python3 build/make_full_nb.py` then execute this notebook (cached seed results are in `results/`).
 

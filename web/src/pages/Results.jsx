@@ -1,6 +1,35 @@
-import React from "react";
+import React, { useState } from "react";
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, Legend, CartesianGrid, ResponsiveContainer, Cell, ErrorBar } from "recharts";
 import { COLORS, pm } from "../shared.js";
+
+const SHOWN = ["Popularity", "Item-based CF", "Content only (profile)", "RWR (ratings only)", "RWR + popularity discount", "Hybrid RWR"];
+const signed = (v) => (v >= 0 ? "+" : "") + v.toFixed(3);
+
+function Activity({ a }) {
+  const [m, setM] = useState("p");
+  const metric = m === "p" ? "precision@10" : "recall@10";
+  const data = a.groups.map((g) => ({ group: g.name, ...g.mean[m] }));
+  return (
+    <div className="card">
+      <h3>Does the hybrid win where we expect it to? Users by number of ratings</h3>
+      <p className="sub">{a.n_users} users in quartiles by training ratings, same 3 splits. <b>Expected:</b> content helps the least active users most.
+        <b> Found: not supported.</b> The precision@10 gain from content edges is smallest for the least active users; relative to the ratings-only walk it is similar in every group.</p>
+      <div className="row" style={{ marginBottom: 8 }}>
+        {[["p", "precision@10"], ["r", "recall@10"]].map(([k, t]) => <button key={k} className={"btn" + (m === k ? "" : " sec")} onClick={() => setM(k)}>{t}</button>)}
+      </div>
+      <div style={{ height: 300 }}><ResponsiveContainer>
+        <BarChart data={data}><CartesianGrid strokeDasharray="3 3" opacity={0.3} /><XAxis dataKey="group" fontSize={11} /><YAxis fontSize={11} /><Tooltip formatter={(v) => v.toFixed(3)} /><Legend />
+          {SHOWN.map((n) => <Bar isAnimationActive={false} key={n} dataKey={n} fill={COLORS[n]} />)}
+        </BarChart></ResponsiveContainer></div>
+      <table style={{ marginTop: 10 }}><thead><tr><th>Group (training ratings)</th><th>users</th><th>hybrid − ratings-only walk, {metric} [95% interval]</th><th>relative</th><th>hybrid vs item-CF and content alone</th></tr></thead><tbody>
+        {a.groups.map((g) => { const x = g.diff[m]["RWR (ratings only)"]; return (
+          <tr key={g.name}><td>{g.name} ({g.min_train}–{g.max_train})</td><td>{g.users}</td>
+            <td>{signed(x.mean)} [{signed(x.ci[0])}, {signed(x.ci[1])}]</td><td>+{(100 * g.relative_gain[m].mean).toFixed(1)}%</td><td>{g.verdict[m]}</td></tr>); })}
+      </tbody></table>
+      <p className="note">“win” = the 95% interval of the difference is above zero against both. Intervals are not corrected for multiple comparisons. Compare methods within a group: active users have more hidden films.</p>
+    </div>
+  );
+}
 
 export default function Results({ d }) {
   const r = d.results, names = Object.keys(r.main);
@@ -29,6 +58,8 @@ export default function Results({ d }) {
             </BarChart></ResponsiveContainer></div>
         </div>
       </div>
+
+      {r.activity && <Activity a={r.activity} />}
 
       <div className="card">
         <h3>The weight of content edges λ (Q5)</h3>

@@ -34,6 +34,8 @@ results = {
     "dataset": {"users": nU, "films": nI, "ratings": len(R), "tags": len(T),
                 "density": round(len(R) / (nU * nI), 4)},
 }
+if os.path.exists("results/activity_groups.json"):             # written by build/activity_groups.py
+    results["activity"] = json.load(open("results/activity_groups.json"))
 dump("results", results)
 
 # ---------------------------------------------------------------- models on all ratings
