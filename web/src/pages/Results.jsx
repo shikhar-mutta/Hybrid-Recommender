@@ -2,10 +2,10 @@ import React, { useState } from "react";
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, Legend, CartesianGrid, ResponsiveContainer, Cell, ErrorBar } from "recharts";
 import { COLORS, pm } from "../shared.js";
 
-const SHOWN = ["Popularity", "Item-based CF", "Content only (profile)", "RWR (ratings only)", "RWR + popularity discount", "Hybrid RWR"];
+const SHOWN = ["Popularity", "Item-based CF", "RWR (ratings only)", "Content only (profile)", "Hybrid RWR"];
 const signed = (v) => (v >= 0 ? "+" : "") + v.toFixed(3);
 
-function Activity({ a }) {
+export function Activity({ a }) {
   const [m, setM] = useState("p");
   const metric = m === "p" ? "precision@10" : "recall@10";
   const data = a.groups.map((g) => ({ group: g.name, ...g.mean[m] }));

@@ -16,14 +16,13 @@ md(r"""
 | 1. Collaborative filtering (item-based; random walk with restart) | §4, §5 |
 | 2. Content similarity (sentence-transformers, k-NN film graph) | §3 |
 | 3. The hybrid (random walk on both edge types, vary content weight) | §5, §7 |
-| 4. Other approaches (popularity-discounted walk, late fusion, node2vec/DeepWalk) | §5 |
 | Demo (side-by-side recommendations; new film with no ratings) | §10 |
 | Measures: accuracy, cold start, popularity, communities of taste, weight of content | §6–§9 |
 
 **Protocol.** Every number comes from code in `src/hybrid_rec.py`, executed here. Ratings are split **before any edge is built** (20 % of each user's ratings hidden; a further 15 % of the remaining training ratings is used as a validation set for choosing hyper-parameters, so the test set is never used for tuning). A film is *liked* if rated ≥ 4. Results are averaged over 3 random splits (seeds 0, 1, 2).
 
 **GenAI declaration.** Claude Code (Anthropic, model Claude Sonnet 5.5) was used to help write the code and the report.
-**Libraries.** numpy, scipy, pandas, scikit-learn, networkx, matplotlib, PyTorch, sentence-transformers (`all-MiniLM-L6-v2`, Reimers & Gurevych 2019). Full references are in the report.
+**Libraries.** numpy, scipy, pandas, scikit-learn, networkx, matplotlib, sentence-transformers (`all-MiniLM-L6-v2`, Reimers & Gurevych 2019). Full references are in the report.
 """)
 
 code(r"""
@@ -39,8 +38,7 @@ os.makedirs("report/figs", exist_ok=True); os.makedirs("report/tables", exist_ok
 plt.rcParams.update({"figure.dpi": 110, "axes.spines.top": False, "axes.spines.right": False,
                      "axes.grid": True, "grid.alpha": .25, "font.size": 10})
 COL = {"Popularity":"#9e9e9e","Item-based CF":"#1f77b4","Content only (profile)":"#2ca02c",
-       "RWR (ratings only)":"#ff7f0e","RWR + popularity discount":"#d4a017","Late fusion (CF+content)":"#8c564b",
-       "Hybrid RWR":"#d62728","Hybrid RWR + popularity discount":"#9467bd","node2vec on hybrid graph":"#17becf","Random":"#bdbdbd"}
+       "RWR (ratings only)":"#ff7f0e","Hybrid RWR":"#d62728","Random":"#bdbdbd"}
 def savefig(name):
     plt.savefig(f"report/figs/{name}.pdf", bbox_inches="tight"); plt.savefig(f"report/figs/{name}.png", dpi=200, bbox_inches="tight")
 
@@ -156,21 +154,18 @@ md(r"""
 
 All models return a score for every (user, film) pair; films the user already rated in *training* are excluded.
 
+* **Popularity** (baseline) — recommend the most-rated films the user has not rated.
 * **Item-based CF** — project the user–film graph onto films: $S=\tilde A^{\top}\tilde A$ with rating columns L2-normalised (cosine; raw co-rating counts would simply favour popular films). Score = sum of similarities to the films the user liked.
 * **RWR (ratings only)** — personalised PageRank from the user on the user–film graph.
 * **Content only** — cosine between a film's embedding and the user's liked-film profile (no graph).
 * **Hybrid RWR** — the same walk on the graph with **both** edge types. From a film the walker takes a *content edge* with probability $\lambda$ and a *rating edge* with probability $1-\lambda$ (so $\lambda$ is the weight of content against rating edges). A film with no ratings can only be left through content edges — this is what makes cold-start films reachable.
-* **Popularity-discounted** variants — the walk's stationary mass is roughly proportional to degree, so scores are divided by $(1+n_i)^\beta$ ($n_i$ = ratings of film $i$).
-* **Late fusion** — a *non-graph* hybrid: a convex combination of min–max normalised item-CF and content scores (a baseline for the graph hybrid).
-* **node2vec** — embeddings of all nodes of the hybrid graph from random walks + skip-gram with negative sampling (our own PyTorch implementation; walks are first-order, i.e. node2vec with $p=q=1$ = DeepWalk); score = cosine(user, film).
-
-**Hyper-parameters** (restart probability $c$, content weight $\lambda$, discount $\beta$, fusion weight $\alpha$) are chosen on the validation split only. Number of content neighbours: $k=20$.
+**Hyper-parameters** (restart probability $c$, content weight $\lambda$) are chosen on the validation split only. Number of content neighbours: $k=20$.
 """)
 
 md(r"""
 ## 5. Run the experiments (3 random splits)
 
-`src/run_all.py` runs, for each seed: split → tune on validation → all methods on test → λ sweep → k sweep → c sweep → cold-start experiment. Results are cached in `results/seed*.pkl` (delete them to re-run; ≈ 10 min).
+`src/run_all.py` runs, for each seed: split → tune on validation → all methods on test → λ sweep → k sweep → c sweep → cold-start experiment. Results are cached in `results/seed*.pkl` (delete them to re-run; ≈ 3 min).
 """)
 
 code(r"""
@@ -288,7 +283,7 @@ for a, m, lab in [(ax[0], "tail", "share of recommendations outside the top 10 %
     mu = [meanstd("main", n, m)[0] for n in names]; a.bar(range(len(names)), mu, color=[COL[n] for n in names])
     a.set_xticks(range(len(names))); a.set_xticklabels(names, rotation=30, ha="right"); a.set_title(lab, fontsize=9)
 plt.tight_layout(); savefig("fig_popularity"); plt.show()
-# accuracy–novelty trade-off: sweep λ and β jointly on one split would be costly; the λ sweep above already shows tail share vs precision
+# accuracy–novelty trade-off along λ
 cv_p, cv_t = curve("lam_sweep", "p").mean(0), curve("lam_sweep", "tail").mean(0)
 plt.figure(figsize=(4.2, 3.2)); plt.plot(cv_t, cv_p, "o-"); [plt.annotate(f"λ={l}", (t, p), fontsize=7) for l, t, p in zip(lams, cv_t, cv_p) if l in (0, .1, .3, .6, 1)]
 plt.xlabel("tail share"); plt.ylabel("precision@10"); plt.title("Accuracy vs. novelty along λ"); plt.tight_layout(); savefig("fig_tradeoff"); plt.show()
@@ -349,9 +344,7 @@ p0 = res[0]["params"]; print("hyper-parameters:", p0)
 Cm = Cs[p0["k"]]
 S_icf = H.item_cf_scores(ctx_full); S_ct = H.content_profile_scores(ctx_full, E)
 S_cf = H.rwr_scores(ctx_full, Cm, 0.0, p0["c"]); S_h = H.rwr_scores(ctx_full, Cm, p0["lam"], p0["c"])
-S_hd = H.debias(H.rwr_scores(ctx_full, Cm, p0["lam_debias"], p0["c"]), ctx_full.pop, p0["beta_hyb"])
-S_n2v = H.node2vec_scores(H.build_P(ctx_full.A, Cm, p0["lam"]), nU)
-demo_methods = {"Item-based CF": S_icf, "RWR (ratings)": S_cf, "Content only": S_ct, "Hybrid RWR": S_h, "Hybrid + pop. discount": S_hd, "node2vec": S_n2v}
+demo_methods = {"Popularity": H.popularity_scores(ctx_full), "Item-based CF": S_icf, "RWR (ratings)": S_cf, "Content only": S_ct, "Hybrid RWR": S_h}
 def show_user(u, k=10):
     liked = ctx_full.Liked[u]; fav = liked.indices[np.argsort(-liked.data)][:10]
     print(f"userId {u+1} — liked {liked.nnz} films; favourites:", "; ".join(title[fav]))
@@ -359,11 +352,11 @@ def show_user(u, k=10):
     return pd.DataFrame({n: [f"{title[i]}  [{ctx_full.pop[i]}]" for i in t] for n, t in tops.items()}, index=range(1, k+1))
 demo = show_user(104)
 pd.set_option("display.max_colwidth", 60); display(demo)
-demo.to_latex("report/tables/demo_user.tex", escape=True, column_format="l" + "p{2.6cm}"*6)
+demo.to_latex("report/tables/demo_user.tex", escape=True, column_format="l" + "p{2.6cm}"*5)
 """)
 
 md(r"""
-The number in brackets is the film's number of ratings. Item-based CF and the plain walk return blockbusters; content-only returns films on the same subject but often unknown ones; the hybrid mixes both.
+The number in brackets is the film's number of ratings. Popularity, item-based CF and the plain walk return blockbusters; content-only returns films on the same subject but often unknown ones; the hybrid mixes both.
 
 ### 11b. A new film with no ratings --- which users should get it?
 
@@ -480,7 +473,7 @@ for m, lab in [("p", "precision@10"), ("r", "recall@10")]:
         print(f"  {lab:13s} Q1 - {g:10s} {ci(d, '{:+.4f}')}")
 
 # report table
-SHORT = ["Popularity", AG.ICF, AG.CONTENT, AG.WALK, "RWR + popularity discount", AG.HYB]
+SHORT = AG.METHODS
 tex = {}
 for m, lab in [("p", "P"), ("r", "R")]:
     for G in act["groups"]:
@@ -498,12 +491,12 @@ fig, ax = plt.subplots(1, 3, figsize=(12, 3.4))
 x = np.arange(4)
 for a, m, lab in [(ax[0], "p", "precision@10"), (ax[1], "r", "recall@10")]:
     for j, n in enumerate(SHORT):
-        a.bar(x + (j - 2.5) * .13, [G["mean"][m][n] for G in act["groups"]], .13, color=COL[n], label=n)
+        a.bar(x + (j - 2) * .15, [G["mean"][m][n] for G in act["groups"]], .15, color=COL[n], label=n)
     a.set_xticks(x); a.set_xticklabels(AG.GROUPS, fontsize=8); a.set_title(lab)
 d = [G["diff"]["p"][AG.WALK] for G in act["groups"]]
 ax[2].errorbar(x, [v["mean"] for v in d], yerr=[[v["mean"] - v["ci"][0] for v in d], [v["ci"][1] - v["mean"] for v in d]], fmt="o", color="#d62728", capsize=3)
 ax[2].axhline(0, color="gray", lw=1); ax[2].set_xticks(x); ax[2].set_xticklabels(AG.GROUPS, fontsize=8); ax[2].set_title("precision@10 gain from content edges")
-fig.legend(*ax[0].get_legend_handles_labels(), loc="lower center", ncol=6, fontsize=8, bbox_to_anchor=(.5, -.07))
+fig.legend(*ax[0].get_legend_handles_labels(), loc="lower center", ncol=5, fontsize=8, bbox_to_anchor=(.5, -.07))
 plt.tight_layout(); savefig("fig_activity"); plt.show()
 """)
 
@@ -513,7 +506,6 @@ md(r"""
 * In **precision@10** the gain from content edges is *smallest* for the least active users and largest for the most active; the Q1 − Q4 difference is clearly below zero. In **recall@10** the Q1 gain does not differ clearly from the other groups.
 * **Relative** to the ratings-only walk the gain is roughly 5–7 % in every group, so there is no sign that content helps sparse users in particular. In Q1 the gain is not clearly above zero.
 * Against **both** representations alone the hybrid wins only for the most active users in precision@10 (and only narrowly against item-based CF). It is far ahead of content-only everywhere; against item-based CF the other differences are not clear.
-* The **popularity-discounted walk** is ahead of the hybrid on average in Q1, Q3 and Q4, and level with it in Q2.
 """)
 
 md(r"""
@@ -545,8 +537,7 @@ for name, key in [("overall_diff", "overall"), ("cold_diff", "cold")]:
 
 code(r"""
 BAND = {"0": "no ratings", "1-9": "1-9 ratings", "10-49": "10-49 ratings", "50+": "50+ ratings"}
-COLS = [("Popularity", "Popularity"), (XC.ICF, "Item CF"), (XC.CONTENT, "Content"), (XC.WALK, "Walk"),
-        ("RWR + popularity discount", "Walk+disc."), (XC.HYB, "Hybrid")]
+COLS = [("Popularity", "Popularity"), (XC.ICF, "Item CF"), (XC.WALK, "Walk"), (XC.CONTENT, "Content"), (XC.HYB, "Hybrid")]
 it = pd.DataFrame([{"film in training": BAND[G["bin"]], "hidden liked": G["hidden_liked"],
                     **{lab: "%.4f" % G["recall"][n] for n, lab in COLS}} for G in ex["items"]])
 iv = pd.DataFrame([{"film in training": BAND[G["bin"]], "hybrid - item CF": ci(G["diff"][XC.ICF], "{:+.4f}"),
@@ -554,7 +545,7 @@ iv = pd.DataFrame([{"film in training": BAND[G["bin"]], "hybrid - item CF": ci(G
 hits = pd.DataFrame([{"film in training": BAND[G["bin"]], **{lab: G["hits"][n] for n, lab in COLS}} for G in ex["items"]])
 print("recall@10 by film popularity (full ranking)"); display(it); display(iv)
 print("number of hidden liked films found (3 splits together)"); display(hits)
-open("report/tables/items.tex", "w").write(it.to_latex(index=False, escape=True, column_format="lc" + "c"*6))
+open("report/tables/items.tex", "w").write(it.to_latex(index=False, escape=True, column_format="lc" + "c"*5))
 open("report/tables/items_diff.tex", "w").write(iv.to_latex(index=False, escape=True, column_format="lccc"))
 
 fig, ax = plt.subplots(1, 4, figsize=(12, 3.0))
@@ -591,11 +582,77 @@ md(r"""
 """)
 
 md(r"""
-## 14. Summary of findings
+## 14. Network analysis
+
+Course measures on the three graphs: **ratings** (users–films), **content** (film–film k-NN) and **hybrid** (both; for these undirected measures content edges carry a share λ = 0.1 of the film-side weight). Descriptive measures use all ratings; the last experiment thins the training ratings of the 3 splits.
+""")
+
+code(r"""
+import network_analysis as NA
+net = NA.run(); NA.save(net)
+GN = ["ratings", "content", "hybrid"]; GC = {"ratings": "#ff7f0e", "content": "#2ca02c", "hybrid": "#d62728"}
+B, PA, SP = net["basics"], net["paths"], net["spectrum"]
+bt = pd.DataFrame({n: {"nodes": f"{B[n]['nodes']:,}", "edges": f"{B[n]['edges']:,}", "density": "%.4f" % B[n]["density"],
+                       "median degree": "%.0f" % B[n]["median_degree"], "max degree": B[n]["max_degree"],
+                       "components": B[n]["components"], "average path length": "%.2f" % PA[n]["average"],
+                       "diameter": PA[n]["diameter"], "spectral gap": "%.3f" % SP[n]["gap"]} for n in GN})
+display(bt); open("report/tables/network_basics.tex", "w").write(bt.to_latex(escape=True, column_format="lccc"))
+print(net["degrees"]); print("clustering", net["clustering"]); print("degree assortativity", net["assortativity"])
+""")
+
+code(r"""
+CE = net["centrality"]
+print("Spearman(PageRank, number of ratings) on the rating graph: %.3f" % CE["spearman_pagerank_degree"])
+print("Spearman(content betweenness, number of ratings): %.3f" % CE["spearman_content_betweenness_popularity"])
+rows = []
+for i in range(5):
+    r = {}
+    for key, lab in [("top_pagerank", "PageRank (ratings)"), ("top_content_betweenness", "betweenness (content)")]:
+        v = CE[key][i]; r[lab] = f"{v['film']} [{v['ratings']}]"
+    rows.append(r)
+ct = pd.DataFrame(rows); display(ct)
+open("report/tables/centrality.tex", "w").write(ct.to_latex(index=False, escape=True, column_format="ll"))
+print("user projection:", {k: v for k, v in net["users"].items() if k != "smallest"})
+sf = pd.DataFrame([{"training ratings kept": "{:.0%}".format(d["kept"]), "item CF": "%.3f" % d["item_cf"], "walk": "%.3f" % d["walk"],
+                    "hybrid": "%.3f" % d["hybrid"], "hybrid - walk": "%+.4f" % (d["hybrid"] - d["walk"]),
+                    "relative": "{:+.1%}".format((d["hybrid"] - d["walk"]) / d["walk"])} for d in net["sparsify"]])
+display(sf); open("report/tables/sparsify.tex", "w").write(sf.to_latex(index=False, escape=True, column_format="lccccc"))
+print("gain in each split:", [np.round(d["gain_by_split"], 4).tolist() for d in net["sparsify"]])
+""")
+
+code(r"""
+fig, ax = plt.subplots(2, 2, figsize=(11, 7))
+_, Cm, W = NA.graphs(R, E, nU, nI)
+for lab, d, col in [("users (ratings)", np.diff(W["ratings"].indptr)[:nU], "#1f77b4"), ("films (ratings)", np.diff(W["ratings"].indptr)[nU:], "#ff7f0e"),
+                    ("films (content)", np.diff(Cm.indptr), "#2ca02c")]:
+    d = np.sort(d[d > 0]); ax[0, 0].loglog(d, 1 - np.arange(len(d)) / len(d), label=lab, color=col)
+ax[0, 0].set_title("degree distribution: P(degree >= d)"); ax[0, 0].set_xlabel("degree d"); ax[0, 0].legend(fontsize=8)
+for n in GN:
+    ax[0, 1].plot(range(1, len(SP[n]["smallest"]) + 1), SP[n]["smallest"], "o-", ms=3, label=n, color=GC[n])
+ax[0, 1].plot(range(1, 13), net["users"]["smallest"], "s--", ms=3, label="user projection", color="#9467bd")
+ax[0, 1].set_title("smallest eigenvalues of the normalised Laplacian"); ax[0, 1].set_xlabel("index"); ax[0, 1].legend(fontsize=8)
+for n in GN:
+    v = net["removal"][n]
+    ax[1, 0].plot(v["fractions"], v["hubs"], "o-", color=GC[n], label=n + ", highest degree first")
+    ax[1, 0].plot(v["fractions"], v["random"], "x:", color=GC[n], label=n + ", random")
+ax[1, 0].set_title("robustness: giant component after removing nodes"); ax[1, 0].set_xlabel("fraction of nodes removed"); ax[1, 0].legend(fontsize=7)
+k = [d["kept"] for d in net["sparsify"]]
+for key, lab, col in [("item_cf", "Item-based CF", "#1f77b4"), ("walk", "RWR (ratings only)", "#ff7f0e"), ("hybrid", "Hybrid RWR", "#d62728")]:
+    ax[1, 1].plot(k, [d[key] for d in net["sparsify"]], "o-", label=lab, color=col)
+ax[1, 1].invert_xaxis(); ax[1, 1].set_title("precision@10 as training ratings are thinned"); ax[1, 1].set_xlabel("fraction of training ratings kept"); ax[1, 1].legend(fontsize=8)
+plt.tight_layout(); savefig("fig_network"); plt.show()
+""")
+
+md(r"""
+**What the measures say.** Content edges connect the films that have no ratings and shorten paths (hybrid diameter 4 against 6). PageRank on the rating graph follows popularity closely. The rating graph falls apart when its hubs are removed; the graphs with content edges do not. The most between content films are obscure ones with very short titles, which points to a weakness of the text. Thinning the ratings hurts item-based CF far more than either walk, and content adds only a small amount at every density.
+""")
+
+md(r"""
+## 15. Summary of findings
 
 The numbers are in the tables above and in the report (`report/report.pdf`); the discussion there answers each of the brief's investigation questions. Reproduce everything with: `python3 build/make_full_nb.py` then execute this notebook (cached seed results are in `results/`).
 
-**Citations.** Linden, Smith & York (2003); Fouss, Pirotte, Renders & Saerens (2007); Harper & Konstan (2015); Page, Brin, Motwani & Winograd (1999); Grover & Leskovec (2016); Perozzi, Al-Rfou & Skiena (2014); Reimers & Gurevych (2019); Blondel et al. (2008) for Louvain; Hagberg et al. (2008) for NetworkX; Paszke et al. (2019) for PyTorch.
+**Citations.** Linden, Smith & York (2003); Fouss, Pirotte, Renders & Saerens (2007); Harper & Konstan (2015); Page, Brin, Motwani & Winograd (1999); Reimers & Gurevych (2019); Blondel et al. (2008) for Louvain; Hagberg et al. (2008) for NetworkX.
 """)
 
 nb.cells = C

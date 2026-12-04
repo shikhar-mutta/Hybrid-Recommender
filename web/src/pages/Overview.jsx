@@ -20,7 +20,7 @@ export default function Overview({ d, go }) {
         <div className="card kpi"><small>Data</small><b>{ds.users} users · {ds.films.toLocaleString()} films</b><small>{ds.ratings.toLocaleString()} ratings · density {(ds.density * 100).toFixed(1)}%</small></div>
         <div className="card kpi"><small>precision@10 — item-CF → hybrid (λ=0.1)</small><b>{fmt(m["Item-based CF"].p[0])} → {fmt(m["Hybrid RWR"].p[0])}</b><small>content weight gain {best >= 0 ? "+" : ""}{fmt(best, 4)} vs. ratings-only walk</small></div>
         <div className="card kpi"><small>cold-start recall@10 — chance → hybrid</small><b>{fmt(cold["Random"].r[0])} → {fmt(cold["Hybrid RWR"].r[0])}</b><small>{(cold["Hybrid RWR"].r[0] / cold["Random"].r[0]).toFixed(1)}× chance; CF methods are at chance</small></div>
-        <div className="card kpi"><small>best warm accuracy</small><b>{fmt(m["RWR + popularity discount"].p[0])}</b><small>popularity-discounted walk (β = {r.params.beta_cf})</small></div>
+        <div className="card kpi"><small>precision@10 — popularity baseline → hybrid</small><b>{fmt(m["Popularity"].p[0])} → {fmt(m["Hybrid RWR"].p[0])}</b><small>recall@10 {fmt(m["Popularity"].r[0])} → {fmt(m["Hybrid RWR"].r[0])}</small></div>
         <div className="card kpi"><small>recommendations outside top-10% popular films</small><b>{(m["Hybrid RWR"].tail[0] * 100).toFixed(1)}%</b><small>hybrid; item-CF {(m["Item-based CF"].tail[0] * 100).toFixed(1)}%, RWR {(m["RWR (ratings only)"].tail[0] * 100).toFixed(1)}%</small></div>
         <div className="card kpi"><small>communities of taste</small><b>{d.communities.communities.length} (Q = {d.communities.modularity})</b><small>genre structure permutation p = {d.communities.p}</small></div>
       </div>

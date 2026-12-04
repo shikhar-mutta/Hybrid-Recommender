@@ -22,12 +22,13 @@ def ms(getter):
     v = np.array([getter(r) for r in res], float)
     return [round(float(v.mean()), 4), round(float(v.std()), 4)]
 
+COLD = ["Random", "Item-based CF", "RWR (ratings only)", "Content only (profile)", "Hybrid RWR"]
 results = {
     "params": P0,
     "main": {n: {m: ms(lambda r: r["main"][n][m]) for m in ["p", "r", "ndcg", "tail", "coverage", "mean_pop"]} for n in res[0]["main"]},
     "lam_sweep": {str(l): {m: ms(lambda r: r["lam_sweep"][l][m]) for m in ["p", "r", "ndcg", "tail"]} for l in H.LAMS},
     "cold_sweep": {str(l): {m: ms(lambda r: r["cold_sweep"][l][m]) for m in ["p", "r", "user_lift"]} for l in H.LAMS},
-    "cold_main": {n: {m: ms(lambda r: r["cold_main"][n][m]) for m in ["p", "r", "ndcg", "user_p", "user_lift"]} for n in res[0]["cold_main"]},
+    "cold_main": {n: {m: ms(lambda r: r["cold_main"][n][m]) for m in ["p", "r", "ndcg", "user_p", "user_lift"]} for n in COLD},
     "k_sweep": {str(k): {m: ms(lambda r: r["k_sweep"][k][m]) for m in ["p", "r"]} for k in res[0]["k_sweep"]},
     "c_sweep": {str(c): {m: ms(lambda r: r["c_sweep"][c][m]) for m in ["p", "r"]} for c in res[0]["c_sweep"]},
     "n_cold": res[0]["n_cold"],
@@ -44,12 +45,11 @@ nrm = np.sqrt(np.asarray(ctx.A.multiply(ctx.A).sum(0)).ravel()); nrm[nrm == 0] =
 An = ctx.A @ sp.diags(1 / nrm)
 Sitem = (An.T @ An).tocsr(); Sitem.setdiag(0); Sitem.eliminate_zeros()
 methods = {
+    "Popularity": H.popularity_scores(ctx),
     "Item-based CF": H.item_cf_scores(ctx),
     "RWR (ratings only)": H.rwr_scores(ctx, C, 0.0, P0["c"]),
     "Content only": H.content_profile_scores(ctx, E),
     "Hybrid RWR": H.rwr_scores(ctx, C, P0["lam"], P0["c"]),
-    "Hybrid + popularity discount": H.debias(H.rwr_scores(ctx, C, P0["lam_debias"], P0["c"]), ctx.pop, P0["beta_hyb"]),
-    "node2vec": H.node2vec_scores(H.build_P(ctx.A, C, P0["lam"]), nU),
 }
 tops = {n: H.top_k(S, ctx, 10) for n, S in methods.items()}
 

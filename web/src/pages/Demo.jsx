@@ -1,8 +1,9 @@
 import MultiSelect from "../MultiSelect.jsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, Legend, CartesianGrid, ResponsiveContainer, ReferenceLine } from "recharts";
-import { COLORS } from "../shared.js";
+import { COLORS, pm } from "../shared.js";
 import { METHODS, FilmRow } from "./Recommend.jsx";
+import { Activity } from "./Results.jsx";
 
 const PRESETS = {
   "Toy Story 4 (2019)": { title: "Toy Story 4", genres: ["Adventure", "Animation", "Children", "Comedy", "Fantasy"], tags: ["pixar", "toys", "fun"] },
@@ -56,7 +57,7 @@ export default function Demo({ d, api }) {
       need.forEach((l) => {
         const key = `${uid}|${l}`;
         if (cache.current[key]) { setByLam((m) => ({ ...m, [l]: cache.current[key] })); return; }
-        fetch(`/api/recommend?user=${uid}&lam=${l}&c=${R.params.c}&beta=0`).then((r) => r.json())
+        fetch(`/api/recommend?user=${uid}&lam=${l}&c=${R.params.c}`).then((r) => r.json())
           .then((j) => { if (j.recs) { cache.current[key] = j.recs; setByLam((m) => ({ ...m, [l]: j.recs })); } });
       });
     }, 350);
@@ -70,7 +71,7 @@ export default function Demo({ d, api }) {
   return (
     <>
       <div className="card" style={{ background: "color-mix(in srgb,var(--acc) 6%,var(--card))" }}>
-        <b>Demo.</b> 1 · pick a user → 2 · see the recommendations of each method side by side → 3 · add a new film with <i>no ratings</i> and see which users the hybrid recommends it to → 4 · the weight of content λ: at what λ does accuracy peak?
+        <b>Demo.</b> 1 · pick a user → 2 · see the recommendations of each method side by side → 3 · add a new film with <i>no ratings</i> and see which users the hybrid recommends it to → 4 · the weight of content λ: at what λ does accuracy peak? → 5 · compare the approaches: does the hybrid win where we expect?
       </div>
 
       <Step n={1} title="Pick a user">
@@ -191,6 +192,17 @@ export default function Demo({ d, api }) {
         )}
         <p className="note">Reading it: at λ ≈ 0.1 the list is almost the ratings-only list with a few content-driven changes (best accuracy). Pushed to λ = 1 the list is all obscure films similar in text to the user’s favourites, and accuracy is near zero.</p>
       </Step>
+
+      <Step n={5} title="Compare with the baseline — what does the combination add?">
+        <p className="sub">The baseline is <b>popularity</b>: recommend the most-rated unseen films. Collaborative filtering (item-based, random walk on ratings), content only and the hybrid use the <b>same train/test split</b>: 20% of each user’s ratings hidden, mean of 3 random splits.</p>
+        <table><thead><tr><th>Approach</th><th>precision@10</th><th>recall@10</th></tr></thead><tbody>
+          {Object.entries(R.main).map(([n, v]) => (
+            <tr key={n} className={n === "Hybrid RWR" ? "best" : ""}>
+              <td><span className="dot" style={{ display: "inline-block", background: COLORS[n], marginRight: 6 }} />{n}</td><td>{pm(v.p)}</td><td>{pm(v.r)}</td>
+            </tr>))}
+        </tbody></table>
+      </Step>
+      {R.activity && <Activity a={R.activity} />}
     </>
   );
 }

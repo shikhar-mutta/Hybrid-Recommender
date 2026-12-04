@@ -1,7 +1,7 @@
 """Live API for the web interface (stdlib only).   python3 server/api.py   ->  http://localhost:8000
 
 GET  /api/health
-GET  /api/recommend?user=105&lam=0.1&c=0.7&beta=0.0     hybrid recommendations for one user, live
+GET  /api/recommend?user=105&lam=0.1&c=0.7              hybrid recommendations for one user, live
 POST /api/newfilm  {"title","genres","tags","lam"}        which users should get a film with no ratings
 """
 import os, sys, json, pickle, threading
@@ -37,11 +37,10 @@ def film_json(i):
     return {"id": int(i), "title": title[i], "genres": genres[i], "pop": int(ctx.pop[i])}
 
 
-def recommend(user, lam, c, beta):
+def recommend(user, lam, c):
     u = user - 1
     P = H.build_P(ctx.A, C, lam)
     S = H.rwr_all(P, nU, c, users=[u])
-    S = H.debias(S, ctx.pop, beta) if beta else S
     full = np.zeros((nU, nI), np.float32); full[u] = S[0]
     top = H.top_k(full, ctx, 10)[u]
     return [film_json(i) for i in top]
@@ -88,8 +87,7 @@ class Handler(BaseHTTPRequestHandler):
                 assert 1 <= user <= nU
                 lam = min(max(float(q.get("lam", P0["lam"])), 0), 1)
                 c = min(max(float(q.get("c", P0["c"])), 0.05), 0.95)
-                beta = min(max(float(q.get("beta", 0)), 0), 1)
-                return self._send(200, {"user": user, "lam": lam, "c": c, "beta": beta, "recs": recommend(user, lam, c, beta)})
+                return self._send(200, {"user": user, "lam": lam, "c": c, "recs": recommend(user, lam, c)})
         except Exception as ex:
             return self._send(400, {"error": str(ex)})
         self._send(404, {"error": "not found"})

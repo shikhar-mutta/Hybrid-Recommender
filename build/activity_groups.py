@@ -16,7 +16,7 @@ SEEDS = [0, 1, 2]
 K = 10
 NBOOT = 10000
 HYB, ICF, CONTENT, WALK = "Hybrid RWR", "Item-based CF", "Content only (profile)", "RWR (ratings only)"
-METHODS = ["Popularity", ICF, CONTENT, WALK, "RWR + popularity discount", HYB]
+METHODS = ["Popularity", ICF, WALK, CONTENT, HYB]
 GROUPS = ["Q1 (fewest)", "Q2", "Q3", "Q4 (most)"]
 
 
@@ -38,7 +38,6 @@ def score(ctx, C, E, par):
         ICF: H.item_cf_scores(ctx),
         CONTENT: H.content_profile_scores(ctx, E),
         WALK: walk,
-        "RWR + popularity discount": H.debias(walk, ctx.pop, par["beta_cf"]),
         HYB: H.rwr_scores(ctx, C, par["lam"], par["c"]),
     }
 

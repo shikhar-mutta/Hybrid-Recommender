@@ -90,6 +90,16 @@ def test_removing_tags_changes_only_their_films():
     changed = [i for i, (x, y) in enumerate(zip(base, new)) if x != y]
     assert changed == list(M.index[M.movieId == T.movieId.iloc[0]])
 
+def test_network_measures_on_known_graphs():
+    import network_analysis as NA
+    path = sp.csr_matrix(np.diag(np.ones(3), 1) + np.diag(np.ones(3), -1))     # path of 4 nodes
+    q = NA.paths(path)
+    assert q["diameter"] == 3 and abs(q["average"] - 10 / 6) < 1e-12
+    assert NA.removal(path, 0.0, np.arange(4)) == 1.0
+    assert abs(NA.removal(path, 0.25, np.array([1, 0, 2, 3])) - 2 / 3) < 1e-12   # cutting node 1 leaves {0},{2,3}
+    ev, _, _ = NA.spectrum(path.astype(float), k=3)
+    assert np.allclose(ev, [0.0, 0.5, 1.5])                                       # 1 - cos(pi*j/3)
+
 if __name__ == "__main__":
     import scipy.sparse.linalg                              # noqa
     sp.linalg = scipy.sparse.linalg

@@ -182,88 +182,6 @@ def rwr_scores(ctx, C, lam, c):
     return rwr_all(build_P(ctx.A, C, lam), ctx.nU, c)
 
 
-def debias(S, pop, beta):
-    """Popularity discount: divide scores by (1+ratings)^beta."""
-    return S / (1.0 + pop[None, :].astype(np.float32)) ** beta
-
-
-def minmax_rows(S):
-    lo, hi = S.min(1, keepdims=True), S.max(1, keepdims=True)
-    return (S - lo) / np.where(hi - lo == 0, 1, hi - lo)
-
-
-def late_fusion(S_cf, S_content, alpha):
-    """Score-level blend (a non-graph hybrid used as a comparison)."""
-    return (1 - alpha) * minmax_rows(S_cf) + alpha * minmax_rows(S_content)
-
-
-# ----------------------------------------------------------------------------
-# node2vec / DeepWalk embeddings (own implementation, torch skip-gram)
-# ----------------------------------------------------------------------------
-def _walks(P, n_walks, length, rng):
-    Q = P.T.tocsr().astype(np.float64)                    # row j = out-probabilities of node j
-    N = Q.shape[0]
-    cum = np.cumsum(Q.data)
-    before = np.concatenate([[0.0], cum])[Q.indptr[:-1]]
-    rowid = np.repeat(np.arange(N), np.diff(Q.indptr))
-    cs = cum - np.repeat(before, np.diff(Q.indptr)) + rowid
-    cur = np.tile(np.arange(N), n_walks)
-    out = np.empty((len(cur), length), np.int32)
-    out[:, 0] = cur
-    for t in range(1, length):
-        q = cur + rng.random(len(cur)) * 0.999999
-        pos = np.searchsorted(cs, q)
-        pos = np.minimum(pos, Q.indptr[cur + 1] - 1)
-        cur = Q.indices[pos]
-        out[:, t] = cur
-    return out
-
-
-def node2vec_embed(P, dim=64, n_walks=5, length=30, window=4, neg=5, epochs=2,
-                   batch=16384, lr=0.01, seed=0, threads=2):
-    """Skip-gram with negative sampling on random walks over the hybrid graph.
-    Walks are first-order (node2vec with p = q = 1, i.e. DeepWalk)."""
-    import torch
-    torch.set_num_threads(threads)
-    torch.manual_seed(seed)
-    rng = np.random.default_rng(seed)
-    N = P.shape[0]
-    W = _walks(P, n_walks, length, rng)
-    freq = np.bincount(W.ravel(), minlength=N).astype(np.float64) ** 0.75
-    freq = torch.tensor(freq / freq.sum(), dtype=torch.float32)
-    src, dst = [], []
-    for o in range(1, window + 1):
-        a, b = W[:, :-o].ravel(), W[:, o:].ravel()
-        src += [a, b]
-        dst += [b, a]
-    src = torch.from_numpy(np.concatenate(src)).long()
-    dst = torch.from_numpy(np.concatenate(dst)).long()
-    emb_in = torch.nn.Embedding(N, dim, sparse=True)
-    emb_out = torch.nn.Embedding(N, dim, sparse=True)
-    torch.nn.init.uniform_(emb_in.weight, -0.5 / dim, 0.5 / dim)
-    torch.nn.init.zeros_(emb_out.weight)
-    opt = torch.optim.SparseAdam(list(emb_in.parameters()) + list(emb_out.parameters()), lr=lr)
-    for ep in range(epochs):
-        perm = torch.randperm(len(src))
-        for s in range(0, len(src), batch):
-            ix = perm[s:s + batch]
-            u, v = emb_in(src[ix]), emb_out(dst[ix])
-            nv = emb_out(torch.multinomial(freq, len(ix) * neg, replacement=True).view(len(ix), neg))
-            pos = torch.nn.functional.logsigmoid((u * v).sum(1))
-            ng = torch.nn.functional.logsigmoid(-(nv @ u.unsqueeze(2)).squeeze(2)).sum(1)
-            loss = -(pos + ng).mean()
-            opt.zero_grad()
-            loss.backward()
-            opt.step()
-    return emb_in.weight.detach().numpy()
-
-
-def node2vec_scores(P, nU, **kw):
-    Z = node2vec_embed(P, **kw)
-    Z = Z / np.maximum(np.linalg.norm(Z, axis=1, keepdims=True), 1e-9)
-    return (Z[:nU] @ Z[nU:].T).astype(np.float32)
-
-
 # ----------------------------------------------------------------------------
 # evaluation
 # ----------------------------------------------------------------------------
@@ -327,10 +245,9 @@ def evaluate_users_for_cold_films(S, ctx, cand, k=10, seed=0):
 # full experiment for one random seed
 # ----------------------------------------------------------------------------
 LAMS = [0.0, 0.02, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 1.0]   # weight of content edges
-BETAS = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.75]                            # popularity-discount exponents
 
 
-def run_seed(seed, R, nU, nI, E, Cs, k_main=20, n2v=True, log=print):
+def run_seed(seed, R, nU, nI, E, Cs, k_main=20, log=print):
     t0 = time.time()
     C = Cs[k_main]
     rng = np.random.default_rng(seed)
@@ -351,24 +268,13 @@ def run_seed(seed, R, nU, nI, E, Cs, k_main=20, n2v=True, log=print):
         val[f"rwr_c={c}"] = m["p"]
         if m["p"] > best_p:
             best_c, best_p = c, m["p"]
-    Sv_cf = rwr_scores(ctx_v, C, 0.0, best_c)
-    beta_cf = max(BETAS, key=lambda b: evaluate(debias(Sv_cf, ctx_v.pop, b), ctx_v)["p"])
     best_lam, best_p = None, -1
-    best_pair, best_pp = None, -1
     for lam in [0.05, 0.1, 0.15, 0.2, 0.3]:
-        Sv = rwr_scores(ctx_v, C, lam, best_c)
-        for b in BETAS:
-            pp = evaluate(debias(Sv, ctx_v.pop, b), ctx_v)["p"]
-            val[f"hyb_lam={lam}_beta={b}"] = pp
-            if b == 0 and pp > best_p:
-                best_lam, best_p = lam, pp
-            if pp > best_pp:
-                best_pair, best_pp = (lam, b), pp
-    lam_d, beta_h = best_pair
-    Sv_icf, Sv_ct = item_cf_scores(ctx_v), content_profile_scores(ctx_v, E)
-    al = {a: evaluate(late_fusion(Sv_icf, Sv_ct, a), ctx_v)["p"] for a in [.02, .05, .1, .2, .4]}
-    alpha = max(al, key=al.get)
-    out["params"] = dict(c=best_c, lam=best_lam, lam_debias=lam_d, beta_cf=beta_cf, beta_hyb=beta_h, alpha=alpha, k=k_main)
+        p = evaluate(rwr_scores(ctx_v, C, lam, best_c), ctx_v)["p"]
+        val[f"hyb_lam={lam}"] = p
+        if p > best_p:
+            best_lam, best_p = lam, p
+    out["params"] = dict(c=best_c, lam=best_lam, k=k_main)
     out["val"] = val
     log(f"[seed {seed}] tuned {out['params']}  ({time.time() - t0:.0f}s)")
 
@@ -384,15 +290,10 @@ def run_seed(seed, R, nU, nI, E, Cs, k_main=20, n2v=True, log=print):
     methods = {
         "Popularity": popularity_scores(ctx_t),
         "Item-based CF": S_icf,
-        "Content only (profile)": S_ct,
         "RWR (ratings only)": S_cf,
-        "RWR + popularity discount": debias(S_cf, ctx_t.pop, beta_cf),
-        "Late fusion (CF+content)": late_fusion(S_icf, S_ct, alpha),
+        "Content only (profile)": S_ct,
         "Hybrid RWR": S_h,
-        "Hybrid RWR + popularity discount": debias(S_by_lam[lam_d], ctx_t.pop, beta_h),
     }
-    if n2v:
-        methods["node2vec on hybrid graph"] = node2vec_scores(build_P(ctx_t.A, C, best_lam), nU, seed=seed)
     out["main"] = {n: evaluate(S, ctx_t) for n, S in methods.items()}
     log(f"[seed {seed}] test done ({time.time() - t0:.0f}s)")
 
@@ -428,8 +329,6 @@ def run_seed(seed, R, nU, nI, E, Cs, k_main=20, n2v=True, log=print):
         "Content only (profile)": content_profile_scores(ctx_c, E),
         "Hybrid RWR": S_cold_by_lam[best_lam],
     }
-    if n2v:
-        cm["node2vec on hybrid graph"] = node2vec_scores(build_P(ctx_c.A, C, best_lam), nU, seed=seed)
     out["cold_main"] = {}
     for n, S in cm.items():
         e = evaluate(S, ctx_c, cand=cand)

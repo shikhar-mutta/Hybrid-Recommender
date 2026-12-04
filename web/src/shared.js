@@ -2,9 +2,7 @@ import { useEffect, useState } from "react";
 
 export const COLORS = {
   "Popularity": "#9e9e9e", "Item-based CF": "#1f77b4", "Content only (profile)": "#2ca02c", "Content only": "#2ca02c",
-  "RWR (ratings only)": "#ff7f0e", "RWR + popularity discount": "#d4a017", "Late fusion (CF+content)": "#8c564b",
-  "Hybrid RWR": "#d62728", "Hybrid RWR + popularity discount": "#9467bd", "Hybrid + popularity discount": "#9467bd",
-  "node2vec on hybrid graph": "#17becf", "node2vec": "#17becf", "Random": "#bdbdbd",
+  "RWR (ratings only)": "#ff7f0e", "Hybrid RWR": "#d62728", "Random": "#bdbdbd",
 };
 export const fmt = (v, d = 3) => (v == null ? "–" : Number(v).toFixed(d));
 export const pm = (a, d = 3) => `${fmt(a[0], d)} ± ${fmt(a[1], d)}`;

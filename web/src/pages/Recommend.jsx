@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { forceSimulation, forceLink, forceManyBody, forceCenter, forceCollide, forceX, forceY } from "d3-force";
 import { COLORS } from "../shared.js";
 
-export const METHODS = ["Item-based CF", "RWR (ratings only)", "Content only", "Hybrid RWR", "Hybrid + popularity discount", "node2vec"];
+export const METHODS = ["Popularity", "Item-based CF", "RWR (ratings only)", "Content only", "Hybrid RWR"];
 
 export function FilmRow({ f, i, films, hl, setHl, tail }) {
   return (
@@ -91,12 +91,12 @@ export default function Recommend({ d, api }) {
     const ord = films.pop.map((p, i) => [p, i]).sort((a, b) => b[0] - a[0]).slice(0, Math.ceil(0.1 * films.pop.filter((p) => p > 0).length));
     return new Set(ord.map((x) => x[1]));
   }, [films]);
-  const [live, setLive] = useState({ lam: 0.1, c: 0.7, beta: 0 });
+  const [live, setLive] = useState({ lam: 0.1, c: 0.7 });
   const [liveRecs, setLiveRecs] = useState(null);
   const [busy, setBusy] = useState(false);
   const run = () => {
     setBusy(true);
-    fetch(`/api/recommend?user=${uid}&lam=${live.lam}&c=${live.c}&beta=${live.beta}`).then((r) => r.json())
+    fetch(`/api/recommend?user=${uid}&lam=${live.lam}&c=${live.c}`).then((r) => r.json())
       .then((j) => setLiveRecs(j.recs || null)).finally(() => setBusy(false));
   };
   useEffect(() => { setLiveRecs(null); }, [uid]);
@@ -127,7 +127,7 @@ export default function Recommend({ d, api }) {
             </div>
           ))}
           {liveRecs && (
-            <div className="col"><h4><span className="dot" style={{ background: "#000" }} />Live (λ={live.lam}, c={live.c}, β={live.beta})</h4>
+            <div className="col"><h4><span className="dot" style={{ background: "#000" }} />Live (λ={live.lam}, c={live.c})</h4>
               {liveRecs.map((f) => <div key={f.id} className={"film" + (hl === f.id ? " hl" : "")} onMouseEnter={() => setHl(f.id)} onMouseLeave={() => setHl(null)}><span className="pop">{f.pop}★</span>{f.title}<small>{f.genres.replaceAll("|", " · ")}</small></div>)}
             </div>
           )}
@@ -136,10 +136,10 @@ export default function Recommend({ d, api }) {
 
       <div className="card">
         <h3>Try the hybrid live</h3>
-        <p className="sub">Re-runs the random walk for this user with your own settings (needs <code>python3 server/api.py</code>). λ = weight of content edges against rating edges; c = restart probability; β = popularity discount. Note: a large β together with content edges favours obscure films (it lowers accuracy), see the report.</p>
+        <p className="sub">Re-runs the random walk for this user with your own settings (needs <code>python3 server/api.py</code>). λ = weight of content edges against rating edges; c = restart probability.</p>
         {!api && <div className="warn">Live API is offline. Start it with <code>python3 server/api.py</code> in the project folder.</div>}
         <div className="row" style={{ opacity: api ? 1 : 0.5 }}>
-          {[["lam", "λ content weight", 0, 1, 0.01], ["c", "c restart prob.", 0.05, 0.95, 0.05], ["beta", "β popularity discount", 0, 1, 0.05]].map(([k, lab, lo, hi, st]) => (
+          {[["lam", "λ content weight", 0, 1, 0.01], ["c", "c restart prob.", 0.05, 0.95, 0.05]].map(([k, lab, lo, hi, st]) => (
             <label className="s" key={k}>{lab}: <b>{live[k]}</b>
               <input type="range" min={lo} max={hi} step={st} value={live[k]} onChange={(e) => setLive({ ...live, [k]: +e.target.value })} disabled={!api} />
             </label>
