@@ -4,8 +4,8 @@ C = []
 md = lambda s: C.append(nbf.v4.new_markdown_cell(s))
 code = lambda s: C.append(nbf.v4.new_code_cell(s))
 
-md("""# Project 4 – Hybrid Recommender · Step 1: Collaborative Filtering
-AIM608 end-term project. This notebook covers **"What to build" point 1**:
+md("""# Hybrid Recommender · Step 1: Collaborative Filtering
+AIM608 project. This notebook covers **"What to build" point 1**:
 1. **Item-based CF** – project the user–film bipartite graph onto films; recommend films linked to those the user liked.
 2. **Random walk with restart (RWR / personalised PageRank)** – computed by power iteration, plus the warm-up check.
 3. **Evaluation** – hide 20% of each user's ratings; precision@10 and recall@10; popularity bias.

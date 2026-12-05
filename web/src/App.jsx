@@ -27,8 +27,8 @@ export default function App() {
   return (
     <>
       <header>
-        <h1>Hybrid Recommender — users · films · content</h1>
-        <span>AIM608 End-term Project 4 · MovieLens latest-small</span>
+        <h1>Hybrid Recommender</h1>
+        <span>AIM608 · MovieLens latest-small</span>
         <span style={{ marginLeft: "auto" }} title="Live API: python3 server/api.py">
           <span className="dot" style={{ display: "inline-block", background: api ? "#2ca02c" : "#bbb", marginRight: 6 }} />
           live API {api ? "connected" : "offline"}

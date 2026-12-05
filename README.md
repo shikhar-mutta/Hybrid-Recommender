@@ -1,6 +1,6 @@
-# A Hybrid Recommender on a User–Film–Content Graph
+# Hybrid Recommender
 
-AIM608 *Networks and Semantics I* — End-term **Project 4** · MovieLens *latest-small*
+AIM608 *Networks and Semantics I* — MovieLens *latest-small*
 
 **Team:** Shikhar Mutta (MT2025114) · Hasini Yamsani (BT2024133) · D. Sreeteja (BT2024160)
 

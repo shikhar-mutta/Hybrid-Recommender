@@ -11,6 +11,7 @@ import numpy as np
 from PIL import Image
 from lxml import etree
 from pptx import Presentation
+from pptx.oxml import parse_xml
 from pptx.util import Inches, Pt, Emu
 from pptx.dml.color import RGBColor
 from pptx.enum.dml import MSO_THEME_COLOR as TC
@@ -329,10 +330,16 @@ def dark(title, sub):
 
 
 # ================================================================ A: problem, network, Q4, rating baselines
-s = dark("A Hybrid Recommender on a\nUser–Film–Content Graph",
-         "AIM608 Networks and Semantics I  ·  End-term Project 4  ·  IIIT Bangalore\n\n"
+s = dark("Hybrid Recommender",
+         "AIM608 Networks and Semantics I  ·  IIIT Bangalore\n\n"
          "Hasini Yamsani (BT2024133)  ·  Shikhar Mutta (MT2025114)  ·  D. Sreeteja (BT2024160)\n"
-         "Mentor: Bhoomika")
+         "Mentor: Bhoomika\n\n"
+         "Github Link")
+link = s.placeholders[1].text_frame.paragraphs[-1].runs[-1]
+link.hyperlink.address = "https://github.com/shikhar-mutta/Hybrid-Recommender"
+# keep the link in the text colour (the theme's link colour is unreadable on the dark slide)
+link._r.rPr.hlinkClick.append(parse_xml(
+    '<a:extLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:ext uri="{A12FA001-AC4F-418D-AE19-62706E023703}"><ahyp:hlinkClr xmlns:ahyp="http://schemas.microsoft.com/office/drawing/2018/hyperlinkcolor" val="tx"/></a:ext></a:extLst>'))
 for k, c in enumerate((TEAL, GOLD, CORAL)):
     node(s, .9 + k * .75, .85, .34, c)
     if k:

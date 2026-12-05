@@ -6,7 +6,7 @@ md = lambda s: C.append(nbf.v4.new_markdown_cell(s.strip("\n")))
 code = lambda s: C.append(nbf.v4.new_code_cell(s.strip("\n")))
 
 md(r"""
-# AIM608 End-term Project 4 — A Hybrid Recommender on a User–Film–Content Graph
+# AIM608 — Hybrid Recommender
 
 **What this notebook does.** It builds and evaluates, on MovieLens *latest-small*, every item in the brief:
 

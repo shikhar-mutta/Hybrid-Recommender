@@ -1,5 +1,5 @@
 """
-Hybrid graph recommender (AIM608 Project 4).
+Hybrid Recommender (AIM608).
 
 Everything the notebook reports is computed by the functions in this file.
 
